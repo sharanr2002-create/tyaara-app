@@ -19,7 +19,7 @@ function renderPage(){const v=$('#view');if(page==='Dashboard'){const approved=r
 if(page==='Transactions'){v.innerHTML=`<div class="page-head"><h1>Transactions</h1>${can('transactions','add')?'<button class="btn gold" id="addTxn">+ Add transaction</button>':''}</div><div id="formArea"></div>${table(['Date','Type','Payee','Category','Amount','Mode','Event','Status'],rows.transactions.map(t=>`<tr><td>${esc(t.transaction_date)}</td><td>${esc(t.transaction_type)}</td><td>${esc(t.payee)}</td><td>${esc(t.category)}</td><td>${money(t.amount)}</td><td>${esc(t.payment_mode)}</td><td>${esc(rows.events.find(e=>e.id===t.event_id)?.name||'—')}</td><td><span class="tag ${t.status}">${t.status}</span></td></tr>`).join(''))}`;$('#addTxn')?.addEventListener('click',transactionForm);return}
 if(page==='Approvals'){v.innerHTML=`<div class="page-head"><h1>Approval queue</h1></div>${table(['Date','Type','Payee','Category','Amount','Submitted by','Action'],rows.transactions.filter(t=>t.status==='pending').map(t=>`<tr><td>${esc(t.transaction_date)}</td><td>${esc(t.transaction_type)}</td><td>${esc(t.payee)}</td><td>${esc(t.category)}</td><td>${money(t.amount)}</td><td>${esc(t.created_by)}</td><td><div class="actions"><button class="btn" data-approve="${t.id}">Approve</button><button class="btn danger" data-reject="${t.id}">Reject</button></div></td></tr>`).join(''))}`;document.querySelectorAll('[data-approve]').forEach(b=>b.onclick=()=>decide(b.dataset.approve,'approved'));document.querySelectorAll('[data-reject]').forEach(b=>b.onclick=()=>decide(b.dataset.reject,'rejected'));return}
 if(['Events','Vendors','Workers'].includes(page)){const key=page.toLowerCase();const allowed=can(key,'add');const data=rows[key];const heads=key==='events'?['Event','Date','Description']:key==='vendors'?['Vendor','Phone','Agreed amount']:['Worker','Phone','Wage amount'];v.innerHTML=`<div class="page-head"><h1>${page}</h1>${allowed?`<button class="btn gold" id="addMaster">+ Add ${key.slice(0,-1)}</button>`:''}</div><div id="formArea"></div>${table(heads,data.map(x=>key==='events'?`<tr><td>${esc(x.name)}</td><td>${esc(x.event_date||'—')}</td><td>${esc(x.description||'')}</td></tr>`:`<tr><td>${esc(x.name)}</td><td>${esc(x.phone||'—')}</td><td>${money(key==='vendors'?x.agreed_amount:x.wage_amount)}</td></tr>`).join(''))}`;$('#addMaster')?.addEventListener('click',()=>masterForm(key));return}
-if(page==='Employees'){employeePage(v);return}if(page==='WhatsApp Reports'){whatsappReportsPage(v);return}if(page==='Reports'){const a=rows.transactions.filter(t=>t.status==='approved');const inc=a.filter(t=>t.transaction_type==='Income').reduce((s,t)=>s+Number(t.amount),0),out=a.filter(t=>t.transaction_type==='Expense').reduce((s,t)=>s+Number(t.amount),0);v.innerHTML=`<div class="page-head"><h1>Reports & analytics</h1><button class="btn gold" id="csv">Export transactions CSV</button></div><div class="grid">${stat('Total approved income',money(inc))}${stat('Total approved expense',money(out))}${stat('Net',money(inc-out))}${stat('Pending',rows.transactions.filter(t=>t.status==='pending').length)}</div><div class="notice">Reports include only records visible to your account. Only approved transactions affect the totals.</div>`;$('#csv').onclick=exportCsv}}
+if(page==='Employees'){employeePage(v);return}if(page==='WhatsApp Reports'){whatsappReportsPage(v);return}if(page==='Reports'){const a=rows.transactions.filter(t=>t.status==='approved');const inc=a.filter(t=>t.transaction_type==='Income').reduce((s,t)=>s+Number(t.amount),0),out=a.filter(t=>t.transaction_type==='Expense').reduce((s,t)=>s+Number(t.amount),0);const today=new Date();const monthStart=new Date(today.getFullYear(),today.getMonth(),1).toISOString().slice(0,10);const todayText=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);v.innerHTML=`<div class="page-head"><h1>Reports & analytics</h1><button class="btn soft" id="csv">Export transactions CSV</button></div><div class="panel"><h2>Financial report PDF</h2><p class="muted">Choose a date range. TYAARA will calculate totals from your visible transactions and create a PDF on this device.</p><div class="form-grid"><div class="field"><label>From date</label><input id="pdfFrom" type="date" value="${monthStart}"></div><div class="field"><label>To date</label><input id="pdfTo" type="date" value="${todayText}"></div></div><div class="actions"><button class="btn gold" id="makePdf">Generate financial PDF</button></div><div id="pdfMsg"></div></div><div class="grid">${stat('Total approved income',money(inc))}${stat('Total approved expense',money(out))}${stat('Net',money(inc-out))}${stat('Pending',rows.transactions.filter(t=>t.status==='pending').length)}</div><div class="notice">Reports include only records visible to your account. Only approved transactions affect financial totals.</div>`;$('#csv').onclick=exportCsv;$('#makePdf').onclick=generateFinancialPDF}}
 function transactionForm(){
  const f=$('#formArea');
  const localDate=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
@@ -125,6 +125,50 @@ function openWhatsAppReport(r){
  : `TYAARA — Financial Summary\\nDate: ${new Date().toLocaleDateString('en-IN')}\\n\\nApproved income: ${money(income)}\\nApproved expenses: ${money(expense)}\\nNet: ${money(income-expense)}\\nPending transactions: ${rows.transactions.filter(t=>t.status==='pending').length}\\nPending amount: ${money(pending)}\\n\\nRecent transactions:\\n${recent||'No transactions found.'}\\n\\nGenerated by TYAARA.`;
  const url='https://wa.me/'+r.phone_number+'?text='+encodeURIComponent(message);
  window.open(url,'_blank','noopener');
+}
+
+
+async function generateFinancialPDF(){
+ const from=$('#pdfFrom')?.value,to=$('#pdfTo')?.value,msgBox=$('#pdfMsg'),button=$('#makePdf');
+ if(!from||!to||from>to){msgBox.innerHTML=msg('Choose a valid date range.');return}
+ button.disabled=true;button.textContent='Preparing PDF…';msgBox.innerHTML='';
+ try{
+  if(!window.jspdf?.jsPDF){
+   await new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js';s.onload=resolve;s.onerror=()=>reject(new Error('Could not load the PDF generator. Check your internet connection and try again.'));document.head.appendChild(s)});
+  }
+  const {jsPDF}=window.jspdf,doc=new jsPDF({unit:'mm',format:'a4'});
+  const selected=rows.transactions.filter(t=>String(t.transaction_date||'')>=from&&String(t.transaction_date||'')<=to);
+  const approved=selected.filter(t=>t.status==='approved');
+  const income=approved.filter(t=>t.transaction_type==='Income').reduce((s,t)=>s+Number(t.amount||0),0);
+  const expense=approved.filter(t=>t.transaction_type==='Expense').reduce((s,t)=>s+Number(t.amount||0),0);
+  const pending=selected.filter(t=>t.status==='pending');
+  const fmt=n=>'INR '+Number(n||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+  doc.setFont('helvetica','bold');doc.setFontSize(20);doc.text('TYAARA',15,20);
+  doc.setFontSize(14);doc.text('Financial Summary',15,30);
+  doc.setFont('helvetica','normal');doc.setFontSize(10);
+  doc.text('Period: '+from+' to '+to,15,39);
+  doc.text('Generated: '+new Date().toLocaleString('en-IN'),15,45);
+  doc.setFont('helvetica','bold');doc.text('Approved income: '+fmt(income),15,58);
+  doc.text('Approved expenses: '+fmt(expense),15,65);
+  doc.text('Net balance: '+fmt(income-expense),15,72);
+  doc.text('Pending transactions: '+pending.length,15,79);
+  doc.text('Pending amount: '+fmt(pending.reduce((s,t)=>s+Number(t.amount||0),0)),15,86);
+  let y=100;doc.setFontSize(12);doc.text('Transactions',15,y);y+=8;
+  doc.setFont('helvetica','bold');doc.setFontSize(8);
+  const cols=[15,38,63,105,145,175];['Date','Type','Payee','Category','Amount','Status'].forEach((h,i)=>doc.text(h,cols[i],y));
+  y+=5;doc.setFont('helvetica','normal');
+  for(const t of selected){
+   if(y>280){doc.addPage();y=18;doc.setFont('helvetica','bold');['Date','Type','Payee','Category','Amount','Status'].forEach((h,i)=>doc.text(h,cols[i],y));y+=5;doc.setFont('helvetica','normal')}
+   const payee=doc.splitTextToSize(String(t.payee||'—'),23)[0],category=doc.splitTextToSize(String(t.category||'—'),36)[0];
+   [String(t.transaction_date||''),String(t.transaction_type||''),payee,category,fmt(t.amount),String(t.status||'')].forEach((value,i)=>doc.text(value,cols[i],y));
+   y+=6;
+  }
+  if(!selected.length)doc.text('No transactions found in this date range.',15,y);
+  const pages=doc.internal.getNumberOfPages();for(let p=1;p<=pages;p++){doc.setPage(p);doc.setFontSize(8);doc.text('TYAARA | Confidential financial report',15,290);doc.text('Page '+p+' of '+pages,180,290,{align:'right'})}
+  doc.save('TYAARA-Financial-Report-'+from+'-to-'+to+'.pdf');
+  msgBox.innerHTML=msg('PDF generated. Check your browser downloads or Files app.','success');
+ }catch(err){msgBox.innerHTML=msg(err.message||'PDF generation failed.');}
+ finally{button.disabled=false;button.textContent='Generate financial PDF'}
 }
 
 function exportCsv(){const fields=['transaction_date','transaction_type','payee','category','amount','payment_mode','description','status'];const lines=[fields.join(','),...rows.transactions.map(r=>fields.map(k=>'"'+String(r[k]??'').replace(/"/g,'""')+'"').join(','))];const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([lines.join('\n')],{type:'text/csv'}));a.download='tyaara-transactions.csv';a.click();URL.revokeObjectURL(a.href)}
