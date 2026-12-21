@@ -1,2 +1,5 @@
 [functions.username-login]
 verify_jwt = false
+
+[functions.create-tyaara-user]
+verify_jwt = true
