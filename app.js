@@ -1,198 +1,83 @@
-
+/* TYAARA cloud PWA. Browser uses only the Supabase publishable key; RLS is the security boundary. */
+const SUPABASE_URL='https://ycvrsdqaaejsbhomtxzx.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY='sb_publishable_tuG4FRzmIvg1X4eSuKhlnA_hPaFC4G6';
+const {createClient}=supabase; const db=createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
+const $=s=>document.querySelector(s); const money=n=>'₹'+Number(n||0).toLocaleString('en-IN',{maximumFractionDigits:2});
+let user=null, membership=null, orgId=null, page='Dashboard', rows={events:[],vendors:[],workers:[],transactions:[]};
+const sections=['Dashboard','Transactions','Approvals','Events','Vendors','Workers','Employees','Reports'];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const isAdmin=()=>membership?.role==='admin'; const perm=s=>isAdmin()?'full':(membership?.permissions?.[s]||'none'); const can=(s,l='view')=>{let p=perm(s);return p==='full'||(l==='view'&&['view','add','edit'].includes(p))||(l==='add'&&['add','edit'].includes(p))||(l==='edit'&&p==='edit')};
+function msg(t,kind='error'){return `<div class="${kind}">${esc(t)}</div>`}
+function loginView(error=''){ $('#app').innerHTML=`<div class="login-wrap"><form class="login" id="loginForm"><div class="brand">TYA<span>A</span>RA</div><div class="sub">Event management workspace</div>${error?msg(error):''}<div class="field"><label>Email address</label><input name="email" type="email" required autocomplete="username"></div><div class="field"><label>Password</label><input name="password" type="password" required autocomplete="current-password"></div><button class="btn" style="width:100%">Sign in</button><p class="footnote">Use the admin or employee account created in Supabase.</p></form></div>`;$('#loginForm').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);const b=e.target.querySelector('button');b.disabled=true;b.textContent='Signing in…';const {error}=await db.auth.signInWithPassword({email:f.get('email'),password:f.get('password')});if(error){loginView(error.message);return}await boot()}}
+async function boot(){const {data:{session}}=await db.auth.getSession();user=session?.user||null;if(!user){loginView();return}const {data,error}=await db.from('org_memberships').select('id,org_id,user_id,display_name,role,active,permissions').eq('user_id',user.id).eq('active',true).limit(1).maybeSingle();if(error||!data){await db.auth.signOut();loginView(error?.message||'No active TYAARA membership was found. Ask the administrator to add your membership.');return}membership=data;orgId=data.org_id;await loadAll();render();}
+async function loadAll(){const names=['events','vendors','workers','transactions'];for(const n of names){const {data,error}=await db.from(n).select('*').eq('org_id',orgId).order(n==='transactions'?'transaction_date':n==='events'?'event_date':'created_at',{ascending:false});if(error){console.warn(n,error.message);rows[n]=[]}else rows[n]=data||[]}}
+function shell(){return `<div class="app-shell"><aside class="sidebar" id="sidebar"><div class="brand">TYA<span>A</span>RA</div><div class="nav">${sections.filter(s=>s==='Dashboard'||(s==='Approvals'&&isAdmin())||(s==='Employees'&&isAdmin())||(s==='Transactions'&&can('transactions'))||(s==='Reports'&&can('transactions'))||(s==='Events'&&can('events'))||(s==='Vendors'&&can('vendors'))||(s==='Workers'&&can('workers'))).map(s=>`<button data-page="${s}" class="${page===s?'active':''}">${({Dashboard:'◫',Transactions:'↔',Approvals:'✓',Events:'◇',Vendors:'▣',Workers:'♙',Employees:'♧',Reports:'▤'})[s]} &nbsp; ${s}</button>`).join('')}</div><div class="side-foot">Signed in as ${esc(membership.display_name)}<br>${esc(membership.role)}</div></aside><main class="main"><header class="topbar"><div><button class="btn soft mobile-menu" id="menuBtn">☰</button> <strong>${esc(page)}</strong></div><div class="actions"><span class="muted">${esc(membership.display_name)}</span><button class="btn soft" id="signOut">Sign out</button></div></header><section class="content" id="view"></section></main></div>`}
+function render(){ $('#app').innerHTML=shell();document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>{page=b.dataset.page;render()});$('#menuBtn')?.addEventListener('click',()=>$('#sidebar').classList.toggle('open'));$('#signOut').onclick=async()=>{await db.auth.signOut();membership=null;loginView()};renderPage()}
+function stat(label,value){return `<div class="stat"><small>${label}</small><b>${value}</b></div>`}
+function table(headers,body){return `<div class="panel"><table><thead><tr>${headers.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${body||`<tr><td colspan="${headers.length}" class="empty">No records yet</td></tr>`}</tbody></table></div>`}
+function renderPage(){const v=$('#view');if(page==='Dashboard'){const approved=rows.transactions.filter(t=>t.status==='approved'),income=approved.filter(t=>t.transaction_type==='Income').reduce((a,t)=>a+Number(t.amount),0),expense=approved.filter(t=>t.transaction_type==='Expense').reduce((a,t)=>a+Number(t.amount),0);v.innerHTML=`<div class="page-head"><h1>Overview</h1><span class="muted">${new Date().toLocaleDateString('en-IN',{dateStyle:'medium'})}</span></div><div class="grid">${stat('Approved income',money(income))}${stat('Approved expenses',money(expense))}${stat('Net balance',money(income-expense))}${stat('Pending approvals',rows.transactions.filter(t=>t.status==='pending').length)}</div><div class="grid" style="margin-top:14px">${stat('Events',rows.events.length)}${stat('Vendors',rows.vendors.length)}${stat('Workers',rows.workers.length)}${stat('Transactions',rows.transactions.length)}</div><div class="panel"><h2>Recent transactions</h2>${rows.transactions.length?`<table><thead><tr><th>Date</th><th>Type</th><th>Payee</th><th>Amount</th><th>Status</th></tr></thead><tbody>${rows.transactions.slice(0,8).map(t=>`<tr><td>${esc(t.transaction_date)}</td><td>${esc(t.transaction_type)}</td><td>${esc(t.payee)}</td><td>${money(t.amount)}</td><td><span class="tag ${t.status}">${t.status}</span></td></tr>`).join('')}</tbody></table>`:'<div class="empty">No transactions yet</div>'}</div>`;return}
+if(page==='Transactions'){v.innerHTML=`<div class="page-head"><h1>Transactions</h1>${can('transactions','add')?'<button class="btn gold" id="addTxn">+ Add transaction</button>':''}</div><div id="formArea"></div>${table(['Date','Type','Payee','Category','Amount','Mode','Event','Status'],rows.transactions.map(t=>`<tr><td>${esc(t.transaction_date)}</td><td>${esc(t.transaction_type)}</td><td>${esc(t.payee)}</td><td>${esc(t.category)}</td><td>${money(t.amount)}</td><td>${esc(t.payment_mode)}</td><td>${esc(rows.events.find(e=>e.id===t.event_id)?.name||'—')}</td><td><span class="tag ${t.status}">${t.status}</span></td></tr>`).join(''))}`;$('#addTxn')?.addEventListener('click',transactionForm);return}
+if(page==='Approvals'){v.innerHTML=`<div class="page-head"><h1>Approval queue</h1></div>${table(['Date','Type','Payee','Category','Amount','Submitted by','Action'],rows.transactions.filter(t=>t.status==='pending').map(t=>`<tr><td>${esc(t.transaction_date)}</td><td>${esc(t.transaction_type)}</td><td>${esc(t.payee)}</td><td>${esc(t.category)}</td><td>${money(t.amount)}</td><td>${esc(t.created_by)}</td><td><div class="actions"><button class="btn" data-approve="${t.id}">Approve</button><button class="btn danger" data-reject="${t.id}">Reject</button></div></td></tr>`).join(''))}`;document.querySelectorAll('[data-approve]').forEach(b=>b.onclick=()=>decide(b.dataset.approve,'approved'));document.querySelectorAll('[data-reject]').forEach(b=>b.onclick=()=>decide(b.dataset.reject,'rejected'));return}
+if(['Events','Vendors','Workers'].includes(page)){const key=page.toLowerCase();const allowed=can(key,'add');const data=rows[key];const heads=key==='events'?['Event','Date','Description']:key==='vendors'?['Vendor','Phone','Agreed amount']:['Worker','Phone','Wage amount'];v.innerHTML=`<div class="page-head"><h1>${page}</h1>${allowed?`<button class="btn gold" id="addMaster">+ Add ${key.slice(0,-1)}</button>`:''}</div><div id="formArea"></div>${table(heads,data.map(x=>key==='events'?`<tr><td>${esc(x.name)}</td><td>${esc(x.event_date||'—')}</td><td>${esc(x.description||'')}</td></tr>`:`<tr><td>${esc(x.name)}</td><td>${esc(x.phone||'—')}</td><td>${money(key==='vendors'?x.agreed_amount:x.wage_amount)}</td></tr>`).join(''))}`;$('#addMaster')?.addEventListener('click',()=>masterForm(key));return}
+if(page==='Employees'){employeePage(v);return}if(page==='Reports'){const a=rows.transactions.filter(t=>t.status==='approved');const inc=a.filter(t=>t.transaction_type==='Income').reduce((s,t)=>s+Number(t.amount),0),out=a.filter(t=>t.transaction_type==='Expense').reduce((s,t)=>s+Number(t.amount),0);v.innerHTML=`<div class="page-head"><h1>Reports & analytics</h1><button class="btn gold" id="csv">Export transactions CSV</button></div><div class="grid">${stat('Total approved income',money(inc))}${stat('Total approved expense',money(out))}${stat('Net',money(inc-out))}${stat('Pending',rows.transactions.filter(t=>t.status==='pending').length)}</div><div class="notice">Reports include only records visible to your account. Only approved transactions affect the totals.</div>`;$('#csv').onclick=exportCsv}}
 function transactionForm(){
-  const f=$('#formArea');
-
-  f.innerHTML=`
-  <div class="panel">
-    <h2>Submit transaction</h2>
-    <form id="txnForm">
-      <div class="form-grid">
-
-        <div class="field">
-          <label>Date</label>
-          <input name="transaction_date" type="date"
-            value="${new Date().toISOString().slice(0,10)}" required>
-        </div>
-
-        <div class="field">
-          <label>Transaction type</label>
-          <select name="transaction_type">
-            <option>Expense</option>
-            <option>Income</option>
-          </select>
-        </div>
-
-        <div class="field">
-          <label>Payment for</label>
-          <select name="party_type" id="partyType">
-            <option value="">Other / General</option>
-            <option value="vendor">Vendor</option>
-            <option value="worker">Worker</option>
-          </select>
-        </div>
-
-        <div class="field" id="partySelectWrap" style="display:none">
-          <label>Select vendor / worker</label>
-          <select name="party_id" id="partyId"></select>
-        </div>
-
-        <div class="field">
-          <label>Payee name</label>
-          <input name="payee" id="payeeInput" required>
-        </div>
-
-        <div class="field">
-          <label>Category</label>
-          <input name="category" placeholder="Catering, decoration..." required>
-        </div>
-
-        <div class="field">
-          <label>Amount (₹)</label>
-          <input name="amount" type="number" min="0.01" step="0.01" required>
-        </div>
-
-        <div class="field">
-          <label>Payment mode</label>
-          <select name="payment_mode">
-            ${['Cash','GPay','PhonePe','Paytm','Bank transfer','UPI','Card','Other'].map(x=>`<option>${x}</option>`).join('')}
-          </select>
-        </div>
-
-        <div class="field">
-          <label>Event</label>
-          <select name="event_id">
-            <option value="">No event selected</option>
-            ${rows.events.map(e=>`<option value="${e.id}">${esc(e.name)}</option>`).join('')}
-          </select>
-        </div>
-
-        <div class="field">
-          <label>Receipt / photo</label>
-          <input name="receipt" type="file" accept="image/*,.pdf">
-        </div>
-
-        <div class="field wide">
-          <label>Description</label>
-          <textarea name="description" rows="2"></textarea>
-        </div>
-
-      </div>
-
-      <div class="actions">
-        <button class="btn gold">Submit for approval</button>
-        <button class="btn soft" type="button" id="cancelForm">Cancel</button>
-      </div>
-      <div id="txnMsg"></div>
-    </form>
-  </div>`;
-
-  const partyType=$('#partyType');
-  const partyId=$('#partyId');
-  const partyWrap=$('#partySelectWrap');
-  const payee=$('#payeeInput');
-
-  function updateParty(){
-    const type=partyType.value;
-    const list=type==='vendor'?rows.vendors:type==='worker'?rows.workers:[];
-    partyWrap.style.display=type?'block':'none';
-
-    partyId.innerHTML=list.map(x=>
-      `<option value="${x.id}">${esc(x.name)}</option>`
-    ).join('');
-
-    if(type && list.length){
-      payee.value=list[0].name;
-    }else if(type){
-      payee.value='';
-    }
+ const f=$('#formArea');
+ const localDate=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
+ f.innerHTML=`<div class="panel"><h2>Submit transaction</h2><form id="txnForm">
+ <div class="form-grid">
+ <div class="field"><label>Date</label><input name="transaction_date" type="date" value="${localDate}" required></div>
+ <div class="field"><label>Type</label><select name="transaction_type"><option>Expense</option><option>Income</option></select></div>
+ <div class="field"><label>Party type</label><select name="party_type" id="partyType"><option value="general">Other / General</option><option value="vendor">Vendor</option><option value="worker">Worker</option></select></div>
+ <div class="field" id="partyWrap" style="display:none"><label id="partyLabel">Select party</label><select id="partyId"><option value="">Choose record</option></select></div>
+ <div class="field"><label>Payee</label><input name="payee" id="payee" required></div>
+ <div class="field"><label>Category</label><input name="category" placeholder="Catering, decoration, travel…" required></div>
+ <div class="field"><label>Amount (₹)</label><input name="amount" type="number" min="0.01" step="0.01" required></div>
+ <div class="field"><label>Payment mode</label><select name="payment_mode">${['Cash','GPay','PhonePe','Paytm','Bank transfer','UPI','Card','Other'].map(x=>`<option>${x}</option>`).join('')}</select></div>
+ <div class="field"><label>Event</label><select name="event_id"><option value="">No event selected</option>${rows.events.map(e=>`<option value="${e.id}">${esc(e.name)}</option>`).join('')}</select></div>
+ <div class="field"><label>Receipt / photo</label><input name="receipt" type="file" accept="image/*,.pdf"></div>
+ <div class="field wide"><label>Description</label><textarea name="description" rows="2"></textarea></div>
+ </div><div class="actions"><button class="btn gold" type="submit">Submit for approval</button><button class="btn soft" type="button" id="cancelForm">Cancel</button></div><div id="txnMsg"></div></form></div>`;
+ const form=$('#txnForm'),partyType=$('#partyType'),partyId=$('#partyId'),partyWrap=$('#partyWrap'),payee=$('#payee');
+ function updateParty(){
+  const kind=partyType.value,list=kind==='vendor'?rows.vendors:kind==='worker'?rows.workers:[];
+  partyWrap.style.display=kind==='general'?'none':'block';
+  $('#partyLabel').textContent=kind==='vendor'?'Select vendor':'Select worker';
+  partyId.innerHTML='<option value="">Choose record</option>'+list.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('');
+  if(kind==='general'){partyId.value='';}
+  else if(!list.length)$('#txnMsg').innerHTML=msg('No '+kind+' records found. Add one first.');
+ }
+ partyType.onchange=updateParty;
+ partyId.onchange=()=>{
+  const list=partyType.value==='vendor'?rows.vendors:rows.workers;
+  const selected=list.find(x=>x.id===partyId.value);
+  if(selected)payee.value=selected.name;
+ };
+ $('#cancelForm').onclick=()=>f.innerHTML='';
+ form.onsubmit=async e=>{
+  e.preventDefault();
+  const fd=new FormData(form),kind=fd.get('party_type');
+  if(kind!=='general'&&!partyId.value){$('#txnMsg').innerHTML=msg('Please select a '+kind+'.');return;}
+  const file=fd.get('receipt'),payload={
+   org_id:orgId,transaction_date:fd.get('transaction_date'),transaction_type:fd.get('transaction_type'),
+   payee:fd.get('payee'),category:fd.get('category'),amount:Number(fd.get('amount')),
+   payment_mode:fd.get('payment_mode'),event_id:fd.get('event_id')||null,
+   description:fd.get('description'),created_by:user.id,status:'pending'
+  };
+  const b=form.querySelector('button[type="submit"]');b.disabled=true;b.textContent='Submitting…';
+  const {data,error}=await db.from('transactions').insert(payload).select().single();
+  if(error){$('#txnMsg').innerHTML=msg(error.message);b.disabled=false;b.textContent='Submit for approval';return;}
+  if(file&&file.size){
+   const safe=file.name.replace(/[^a-zA-Z0-9._-]/g,'_'),path=`${orgId}/${data.id}/${Date.now()}_${safe}`;
+   const up=await db.storage.from('tyaara-receipts').upload(path,file,{upsert:false});
+   if(up.error){$('#txnMsg').innerHTML=msg('Transaction submitted, but receipt upload failed: '+up.error.message);b.disabled=false;return;}
+   const rec=await db.from('transaction_receipts').insert({org_id:orgId,transaction_id:data.id,storage_path:path,original_filename:file.name,mime_type:file.type,uploaded_by:user.id});
+   if(rec.error)$('#txnMsg').innerHTML=msg('Transaction submitted; receipt metadata could not be saved: '+rec.error.message);
   }
-
-  partyType.onchange=updateParty;
-
-  partyId.onchange=()=>{
-    const list=partyType.value==='vendor'?rows.vendors:rows.workers;
-    const selected=list.find(x=>x.id===partyId.value);
-    if(selected)payee.value=selected.name;
-  };
-
-  $('#cancelForm').onclick=()=>f.innerHTML='';
-
-  $('#txnForm').onsubmit=async e=>{
-    e.preventDefault();
-
-    const form=e.target;
-    const fd=new FormData(form);
-    const file=fd.get('receipt');
-    const type=fd.get('party_type');
-    const selectedId=fd.get('party_id');
-
-    if(type && !selectedId){
-      $('#txnMsg').innerHTML=msg('Please add or select a '+type+' first.');
-      return;
-    }
-
-    const payload={
-      org_id:orgId,
-      transaction_date:fd.get('transaction_date'),
-      transaction_type:fd.get('transaction_type'),
-      payee:fd.get('payee'),
-      category:fd.get('category'),
-      amount:Number(fd.get('amount')),
-      payment_mode:fd.get('payment_mode'),
-      event_id:fd.get('event_id')||null,
-      party_type:type||null,
-      party_id:type?selectedId:null,
-      description:fd.get('description'),
-      created_by:user.id,
-      status:'pending'
-    };
-
-    const b=form.querySelector('button');
-    b.disabled=true;
-    b.textContent='Submitting...';
-
-    const {data,error}=await db.from('transactions')
-      .insert(payload).select().single();
-
-    if(error){
-      $('#txnMsg').innerHTML=msg(error.message);
-      b.disabled=false;
-      b.textContent='Submit for approval';
-      return;
-    }
-
-    if(file && file.size){
-      const safe=file.name.replace(/[^a-zA-Z0-9._-]/g,'_');
-      const path=`${orgId}/${data.id}/${Date.now()}_${safe}`;
-
-      const up=await db.storage.from('tyaara-receipts')
-        .upload(path,file,{upsert:false});
-
-      if(up.error){
-        $('#txnMsg').innerHTML=msg(
-          'Transaction submitted, but receipt upload failed: '+up.error.message
-        );
-        return;
-      }
-
-      const rec=await db.from('transaction_receipts').insert({
-        org_id:orgId,
-        transaction_id:data.id,
-        storage_path:path,
-        original_filename:file.name,
-        mime_type:file.type,
-        uploaded_by:user.id
-      });
-
-      if(rec.error){
-        $('#txnMsg').innerHTML=msg(
-          'Transaction submitted; receipt metadata could not be saved: '+rec.error.message
-        );
-      }
-    }
-
-    await loadAll();
-    page='Transactions';
-    render();
-  };
+  await loadAll();page='Transactions';render();
+ };
 }
+function masterForm(key){const labels={events:['Event name','Event date','Description'],vendors:['Vendor name','Phone','Agreed amount'],workers:['Worker name','Phone','Wage amount']};const f=$('#formArea');f.innerHTML=`<div class="panel"><h2>Add ${key.slice(0,-1)}</h2><form id="masterForm"><div class="form-grid"><div class="field"><label>${labels[key][0]}</label><input name="name" required></div><div class="field"><label>${labels[key][1]}</label><input name="${key==='events'?'event_date': 'phone'}" ${key==='events'?'type="date"':'type="tel"'}></div><div class="field wide"><label>${labels[key][2]}</label><input name="${key==='events'?'description':key==='vendors'?'agreed_amount':'wage_amount'}" ${key==='events'?'':'type="number" min="0" step="0.01"'}></div></div><div class="actions"><button class="btn gold">Save</button><button class="btn soft" type="button" id="cancelMaster">Cancel</button></div><div id="masterMsg"></div></form></div>`;$('#cancelMaster').onclick=()=>f.innerHTML='';$('#masterForm').onsubmit=async e=>{e.preventDefault();const fd=new FormData(e.target),payload={org_id:orgId,name:fd.get('name'),created_by:user.id};if(key==='events'){payload.event_date=fd.get('event_date')||null;payload.description=fd.get('description')}else{payload.phone=fd.get('phone');payload[key==='vendors'?'agreed_amount':'wage_amount']=Number(fd.get(key==='vendors'?'agreed_amount':'wage_amount')||0)}const {error}=await db.from(key).insert(payload);if(error){$('#masterMsg').innerHTML=msg(error.message);return}await loadAll();render()}}
+async function decide(id,status){if(!confirm(`${status==='approved'?'Approve':'Reject'} this transaction?`))return;const patch=status==='approved'?{status,approved_by:user.id,approved_at:new Date().toISOString()}:{status,rejected_by:user.id,rejected_at:new Date().toISOString()};const {error}=await db.from('transactions').update(patch).eq('id',id).eq('status','pending');if(error){alert(error.message);return}await loadAll();render()}
+async function employeePage(v){const {data,error}=await db.from('org_memberships').select('id,user_id,display_name,role,active,permissions,created_at').eq('org_id',orgId).order('created_at');v.innerHTML=`<div class="page-head"><h1>Employee access</h1></div><div class="notice">Create employee login accounts in Supabase Authentication → Users first. Then add their membership here using their Auth user ID. This app does not expose privileged account-creation keys in the browser.</div>${error?msg(error.message):''}<div class="panel"><h2>Add employee membership</h2><form id="empAdd"><div class="form-grid"><div class="field"><label>Auth user ID (UUID)</label><input name="user_id" required placeholder="Paste user ID from Authentication → Users"></div><div class="field"><label>Display name</label><input name="display_name" required></div></div><button class="btn gold">Add employee</button><div id="empMsg"></div></form></div><div class="panel"><h2>Permissions</h2>${(data||[]).map(m=>`<div class="panel"><b>${esc(m.display_name)}</b> <span class="tag">${esc(m.role)}</span> <span class="tag">${m.active?'Active':'Inactive'}</span><div class="permission-grid" style="margin-top:12px">${['transactions','events','vendors','workers','reports'].map(k=>`<label>${k[0].toUpperCase()+k.slice(1)}</label><select data-member="${m.id}" data-section="${k}" ${m.role==='admin'?'disabled':''}><option value="none" ${(m.permissions?.[k]||'none')==='none'?'selected':''}>No access</option><option value="view" ${m.permissions?.[k]==='view'?'selected':''}>View</option><option value="add" ${m.permissions?.[k]==='add'?'selected':''}>Add</option><option value="edit" ${m.permissions?.[k]==='edit'?'selected':''}>Edit</option><option value="full" ${m.permissions?.[k]==='full'?'selected':''}>Full</option></select>`).join('')}</div><div class="actions" style="margin-top:12px">${m.role!=='admin'?`<button class="btn soft" data-active="${m.id}" data-value="${!m.active}">${m.active?'Deactivate':'Activate'}</button>`:''}</div></div>`).join('')}</div>`;$('#empAdd').onsubmit=async e=>{e.preventDefault();const fd=new FormData(e.target);const {error}=await db.from('org_memberships').insert({org_id:orgId,user_id:fd.get('user_id').trim(),display_name:fd.get('display_name').trim(),role:'employee',active:true,permissions:{}});$('#empMsg').innerHTML=error?msg(error.message):msg('Employee membership added.','success');if(!error)employeePage(v)};v.querySelectorAll('[data-section]').forEach(s=>s.onchange=async()=>{const m=data.find(x=>x.id===s.dataset.member);const permissions={...(m.permissions||{}),[s.dataset.section]:s.value};const {error}=await db.from('org_memberships').update({permissions}).eq('id',m.id);if(error)alert(error.message);else m.permissions=permissions});v.querySelectorAll('[data-active]').forEach(b=>b.onclick=async()=>{const {error}=await db.from('org_memberships').update({active:b.dataset.value==='true'}).eq('id',b.dataset.active);if(error)alert(error.message);else employeePage(v)})}
+function exportCsv(){const fields=['transaction_date','transaction_type','payee','category','amount','payment_mode','description','status'];const lines=[fields.join(','),...rows.transactions.map(r=>fields.map(k=>'"'+String(r[k]??'').replace(/"/g,'""')+'"').join(','))];const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([lines.join('\n')],{type:'text/csv'}));a.download='tyaara-transactions.csv';a.click();URL.revokeObjectURL(a.href)}
+if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));boot();
