@@ -106,7 +106,7 @@ function waRecipientForm(r=null){
  <div class="field"><label>Status</label><select name="is_enabled"><option value="true" ${r?.is_enabled!==false?'selected':''}>Enabled</option><option value="false" ${r?.is_enabled===false?'selected':''}>Disabled</option></select></div>
  </div><div class="actions"><button class="btn gold">Save recipient</button><button class="btn soft" type="button" id="waCancel">Cancel</button></div><div id="waMsg"></div></form></div>`;
  $('#waCancel').onclick=()=>area.innerHTML='';
- $('#waRecipientForm').onsubmit=async e=>{e.preventDefault();const fd=new FormData(e.target);let phone=String(fd.get('phone_number')).replace(/[\\s()+-]/g,'');if(!/^\\d{10,15}$/.test(phone)){$('#waMsg').innerHTML=msg('Enter a valid number with country code, digits only. Example: 919876543210');return}
+ $('#waRecipientForm').onsubmit=async e=>{e.preventDefault();const fd=new FormData(e.target);let phone=String(fd.get('phone_number')||'').replace(/[\s()+-]/g,'');if(!/^\d{10,15}$/.test(phone)){$('#waMsg').innerHTML=msg('Enter a valid number with country code, digits only. Example: 919876543210');return}
  const payload={org_id:orgId,recipient_name:String(fd.get('recipient_name')).trim(),phone_number:phone,delivery_mode:'manual',report_frequency:fd.get('report_frequency'),report_types:[fd.get('report_type')],send_time:fd.get('send_time')||'20:00',timezone:'Asia/Kolkata',is_enabled:fd.get('is_enabled')==='true'};
  const result=r?await db.from('whatsapp_report_recipients').update(payload).eq('id',r.id).eq('org_id',orgId):await db.from('whatsapp_report_recipients').insert({...payload,created_by:user.id});
  if(result.error){$('#waMsg').innerHTML=msg(result.error.message);return}whatsappReportsPage($('#view'));
