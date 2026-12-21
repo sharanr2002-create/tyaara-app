@@ -24,8 +24,11 @@ Deno.serve(async (req) => {
     }
 
     const url = Deno.env.get("SUPABASE_URL")!;
-    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-    const publicKey = Deno.env.get("SUPABASE_PUBLISHABLE_KEY")!;
+    const secretKeys = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}");
+    const publishableKeys = JSON.parse(Deno.env.get("SUPABASE_PUBLISHABLE_KEYS") ?? "{}");
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? secretKeys.default;
+    const publicKey = Deno.env.get("SUPABASE_ANON_KEY") ?? publishableKeys.default;
+    if (!serviceKey || !publicKey) return json({ error: "Server authentication is not configured." }, 500);
 
     const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
     const { data: member, error: memberError } = await admin
