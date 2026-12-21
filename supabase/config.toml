@@ -1,5 +1,2 @@
-[functions.login-with-username]
-verify_jwt = false
-
-[functions.login-with-username-]
+[functions.username-login]
 verify_jwt = false
