@@ -79,46 +79,61 @@ function transactionForm(){
 function masterForm(key){const labels={events:['Event name','Event date','Description'],vendors:['Vendor name','Phone','Agreed amount'],workers:['Worker name','Phone','Wage amount']};const f=$('#formArea');f.innerHTML=`<div class="panel"><h2>Add ${key.slice(0,-1)}</h2><form id="masterForm"><div class="form-grid"><div class="field"><label>${labels[key][0]}</label><input name="name" required></div><div class="field"><label>${labels[key][1]}</label><input name="${key==='events'?'event_date': 'phone'}" ${key==='events'?'type="date"':'type="tel"'}></div><div class="field wide"><label>${labels[key][2]}</label><input name="${key==='events'?'description':key==='vendors'?'agreed_amount':'wage_amount'}" ${key==='events'?'':'type="number" min="0" step="0.01"'}></div></div><div class="actions"><button class="btn gold">Save</button><button class="btn soft" type="button" id="cancelMaster">Cancel</button></div><div id="masterMsg"></div></form></div>`;$('#cancelMaster').onclick=()=>f.innerHTML='';$('#masterForm').onsubmit=async e=>{e.preventDefault();const fd=new FormData(e.target),payload={org_id:orgId,name:fd.get('name'),created_by:user.id};if(key==='events'){payload.event_date=fd.get('event_date')||null;payload.description=fd.get('description')}else{payload.phone=fd.get('phone');payload[key==='vendors'?'agreed_amount':'wage_amount']=Number(fd.get(key==='vendors'?'agreed_amount':'wage_amount')||0)}const {error}=await db.from(key).insert(payload);if(error){$('#masterMsg').innerHTML=msg(error.message);return}await loadAll();render()}}
 async function decide(id,status){if(!confirm(`${status==='approved'?'Approve':'Reject'} this transaction?`))return;const patch=status==='approved'?{status,approved_by:user.id,approved_at:new Date().toISOString()}:{status,rejected_by:user.id,rejected_at:new Date().toISOString()};const {error}=await db.from('transactions').update(patch).eq('id',id).eq('status','pending');if(error){alert(error.message);return}await loadAll();render()}
 async function employeePage(v){
- const {data,error}=await db.from('org_memberships').select('id,user_id,username,display_name,role,account_type,active,permissions,created_at').eq('org_id',orgId).order('created_at');
- const sections=[['transactions','Transactions'],['events','Events'],['vendors','Vendors'],['workers','Workers'],['reports','Reports']];
- v.innerHTML=`<div class="page-head"><h1>Accounts & permissions</h1></div>
- <div class="notice">Create a TYAARA User ID and password here. Admin accounts automatically receive full access. For employees, workers and vendors, choose exactly which modules they can see and what they can do. Passwords are securely handled by the server.</div>
- <div class="panel"><h2>Create account</h2><form id="empAdd"><div class="form-grid">
- <div class="field"><label>Account type</label><select name="account_type" id="newAccountType"><option value="employee">Employee</option><option value="worker">Worker</option><option value="vendor">Vendor</option><option value="admin">Admin — full access</option></select></div>
- <div class="field"><label>Display name</label><input name="display_name" required maxlength="80"></div>
- <div class="field"><label>User ID</label><input name="username" required minlength="3" maxlength="40" pattern="[A-Za-z0-9_-]+" autocapitalize="characters" placeholder="e.g. WORKER001"></div>
- <div class="field"><label>Temporary password</label><input name="password" type="password" required minlength="8" autocomplete="new-password" placeholder="At least 8 characters"></div>
- </div><div id="newAccountPermissions"><h3>Visible modules and permissions</h3><div class="permission-grid"><label>Module</label><label>Access</label>${sections.map(([k,label])=>`<label>${label}</label><select name="perm_${k}"><option value="none">Hidden — no access</option><option value="view">View only</option><option value="add">View + add</option><option value="edit">View + add + edit</option><option value="full">Full module access</option></select>`).join('')}</div><div class="field"><label>Financial visibility</label><select name="financial_visibility"><option value="none">No financial details</option><option value="limited" selected>Limited financial details</option><option value="full">Full financial details</option></select></div></div>
- <div class="actions"><button class="btn gold" type="submit">Create account</button></div><div id="empMsg"></div></form></div>
- <div class="panel"><h2>Existing accounts</h2>${error?msg(error.message):''}
- ${(data||[]).map(m=>`<div class="panel"><div class="actions" style="align-items:center"><b>${esc(m.display_name)}</b><span class="tag">${esc(m.username||'No User ID')}</span><span class="tag">${esc(m.account_type||m.role)}</span><span class="tag">${m.active?'Active':'Inactive'}</span></div>
- ${m.role==='admin'?'<p class="muted">Full access to all modules and records. Admin permissions cannot be restricted here.</p>':`<div class="permission-grid" style="margin-top:12px">${sections.map(([k,label])=>`<label>${label}</label><select data-member="${m.id}" data-section="${k}"><option value="none" ${(m.permissions?.[k]||'none')==='none'?'selected':''}>Hidden — no access</option><option value="view" ${m.permissions?.[k]==='view'?'selected':''}>View only</option><option value="add" ${m.permissions?.[k]==='add'?'selected':''}>View + add</option><option value="edit" ${m.permissions?.[k]==='edit'?'selected':''}>View + add + edit</option><option value="full" ${m.permissions?.[k]==='full'?'selected':''}>Full module access</option></select>`).join('')}</div>`}`
- <div class="actions" style="margin-top:12px">${m.role!=='admin'?`<button class="btn soft" data-active="${m.id}" data-value="${!m.active}">${m.active?'Deactivate':'Activate'}</button>`:''}</div></div>`).join('')}</div>`;
+ const result=await db.from('org_memberships').select('id,user_id,username,display_name,role,account_type,active,permissions,created_at').eq('org_id',orgId).order('created_at');
+ const data=result.data||[],error=result.error;
+ const items=[['transactions','Transactions'],['events','Events'],['vendors','Vendors'],['workers','Workers'],['reports','Reports']];
+ let html='<div class="page-head"><h1>Accounts &amp; permissions</h1></div>';
+ html+='<div class="notice">Create User IDs and passwords for your team. Admin accounts receive full access. Other accounts receive only the modules and permissions selected below.</div>';
+ html+='<div class="panel"><h2>Create account</h2><form id="empAdd"><div class="form-grid">';
+ html+='<div class="field"><label>Account type</label><select name="account_type" id="newAccountType"><option value="employee">Employee</option><option value="worker">Worker</option><option value="vendor">Vendor</option><option value="admin">Admin — full access</option></select></div>';
+ html+='<div class="field"><label>Display name</label><input name="display_name" required maxlength="80"></div>';
+ html+='<div class="field"><label>User ID</label><input name="username" required minlength="3" maxlength="40" pattern="[A-Za-z0-9_-]+" autocapitalize="characters"></div>';
+ html+='<div class="field"><label>Temporary password</label><input name="password" type="password" required minlength="8" autocomplete="new-password"></div></div>';
+ html+='<div id="newAccountPermissions"><h3>Module permissions</h3><div class="permission-grid"><label>Module</label><label>Access</label>';
+ for(const [key,label] of items){html+='<label>'+label+'</label><select name="perm_'+key+'"><option value="none">Hidden</option><option value="view">View only</option><option value="add">View + add</option><option value="edit">View + add + edit</option><option value="full">Full access</option></select>'}
+ html+='</div><div class="field"><label>Financial visibility</label><select name="financial_visibility"><option value="none">No financial details</option><option value="limited" selected>Limited</option><option value="full">Full</option></select></div></div>';
+ html+='<div class="actions"><button class="btn gold" type="submit">Create account</button></div><div id="empMsg"></div></form></div>';
+ html+='<div class="panel"><h2>Existing accounts</h2>';
+ if(error)html+=msg(error.message);
+ for(const m of data){
+  html+='<div class="panel"><div class="actions"><b>'+esc(m.display_name)+'</b><span class="tag">'+esc(m.username||'No User ID')+'</span><span class="tag">'+esc(m.account_type||m.role)+'</span><span class="tag">'+(m.active?'Active':'Inactive')+'</span></div>';
+  if(m.role==='admin')html+='<p class="muted">Full access to all modules and records.</p>';
+  else{
+   html+='<div class="permission-grid" style="margin-top:12px">';
+   for(const [key,label] of items){
+    const current=(m.permissions&&m.permissions[key])||'none';
+    html+='<label>'+label+'</label><select data-member="'+m.id+'" data-section="'+key+'">';
+    for(const [value,textLabel] of [['none','Hidden'],['view','View only'],['add','View + add'],['edit','View + add + edit'],['full','Full access']])html+='<option value="'+value+'" '+(current===value?'selected':'')+'>'+textLabel+'</option>';
+    html+='</select>';
+   }
+   html+='</div>';
+  }
+  if(m.role!=='admin')html+='<div class="actions" style="margin-top:12px"><button class="btn soft" data-active="'+m.id+'" data-value="'+(!m.active)+'">'+(m.active?'Deactivate':'Activate')+'</button></div>';
+  html+='</div>';
+ }
+ html+='</div>';v.innerHTML=html;
  const type=$('#newAccountType'),permBox=$('#newAccountPermissions');
- type.onchange=()=>{permBox.style.display=type.value==='admin'?'none':'block'};
- type.onchange();
+ type.onchange=()=>{permBox.style.display=type.value==='admin'?'none':'block'};type.onchange();
  $('#empAdd').onsubmit=async e=>{
   e.preventDefault();const fd=new FormData(e.target),accountType=String(fd.get('account_type')),permissions={};
-  for(const [key] of sections)permissions[key]=accountType==='admin'?'full':String(fd.get('perm_'+key)||'none');
+  for(const [key] of items)permissions[key]=accountType==='admin'?'full':String(fd.get('perm_'+key)||'none');
   permissions.financial_visibility=accountType==='admin'?'full':String(fd.get('financial_visibility')||'none');
   const button=e.target.querySelector('button[type="submit"]');button.disabled=true;button.textContent='Creating…';
   try{
-   const {data:result,error:createError}=await db.functions.invoke('create-tyaara-user',{body:{org_id:orgId,username:String(fd.get('username')).trim().toUpperCase(),password:String(fd.get('password')),display_name:String(fd.get('display_name')).trim(),account_type:accountType,permissions}});
-   if(createError)throw createError;
-   if(result?.error)throw new Error(result.error);
-   $('#empMsg').innerHTML=msg('Account created successfully. Share the User ID and temporary password securely with the user.','success');
-   e.target.reset();type.value='employee';type.onchange();await employeePage(v);
-  }catch(err){$('#empMsg').innerHTML=msg(err.message||'Account creation failed.');}
-  finally{button.disabled=false;button.textContent='Create account'}
+   const {data:created,error:createError}=await db.functions.invoke('create-tyaara-user',{body:{org_id:orgId,username:String(fd.get('username')).trim().toUpperCase(),password:String(fd.get('password')),display_name:String(fd.get('display_name')).trim(),account_type:accountType,permissions}});
+   if(createError)throw createError;if(created&&created.error)throw new Error(created.error);
+   alert('Account created. Share the User ID and password securely.');await employeePage(v);
+  }catch(err){$('#empMsg').innerHTML=msg(err.message||'Account creation failed.');button.disabled=false;button.textContent='Create account'}
  };
- v.querySelectorAll('[data-section]').forEach(s=>s.onchange=async()=>{
-  const m=data.find(x=>x.id===s.dataset.member);const permissions={...(m.permissions||{}),[s.dataset.section]:s.value};
-  const {error:updateError}=await db.from('org_memberships').update({permissions}).eq('id',m.id);
-  if(updateError)alert(updateError.message);else m.permissions=permissions;
+ v.querySelectorAll('[data-section]').forEach(select=>select.onchange=async()=>{
+  const member=data.find(m=>m.id===select.dataset.member);if(!member)return;
+  const permissions={...(member.permissions||{}),[select.dataset.section]:select.value};
+  const {error:updateError}=await db.from('org_memberships').update({permissions}).eq('id',member.id);
+  if(updateError)alert(updateError.message);else member.permissions=permissions;
  });
- v.querySelectorAll('[data-active]').forEach(b=>b.onclick=async()=>{
-  const {error:updateError}=await db.from('org_memberships').update({active:b.dataset.value==='true'}).eq('id',b.dataset.active);
-  if(updateError)alert(updateError.message);else employeePage(v);
+ v.querySelectorAll('[data-active]').forEach(button=>button.onclick=async()=>{
+  const {error:updateError}=await db.from('org_memberships').update({active:button.dataset.value==='true'}).eq('id',button.dataset.active);
+  if(updateError)alert(updateError.message);else await employeePage(v);
  });
 }
 
