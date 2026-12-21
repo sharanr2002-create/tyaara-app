@@ -88,10 +88,11 @@ async function whatsappReportsPage(v){
  <div class="notice"><b>Manual WhatsApp sending — no automatic delivery:</b> Your saved time (for example, 4:41 AM) is only a reminder/preference. TYAARA will NOT send a message at that time. To send a report, open this page and tap <b>Prepare &amp; open WhatsApp</b>, then review the message and tap Send in WhatsApp. Automatic delivery requires a separately configured WhatsApp Business Platform integration and a server-side scheduler.</div>
  <div id="waForm"></div><div class="panel"><h2>Recipients</h2>${error?msg(error.message):''}
  ${recipients.length?recipients.map(r=>`<div class="panel"><div class="page-head"><div><b>${esc(r.recipient_name)}</b><div class="muted">${esc(r.phone_number)} · ${esc(r.report_frequency)} · ${esc(r.send_time||'20:00')}</div></div><span class="tag ${r.is_enabled?'approved':'pending'}">${r.is_enabled?'Enabled':'Disabled'}</span></div>
- <div class="actions"><button class="btn gold" data-wa-send="${r.id}">Prepare & open WhatsApp</button><button class="btn soft" data-wa-edit="${r.id}">Edit</button><button class="btn danger" data-wa-delete="${r.id}">Delete</button></div></div>`).join(''):'<div class="empty">No WhatsApp recipients added yet.</div>'}</div>
+ <div class="actions"><button class="btn gold" data-wa-pdf="${r.id}">Send PDF via WhatsApp</button><button class="btn soft" data-wa-send="${r.id}">Prepare text report</button><button class="btn soft" data-wa-edit="${r.id}">Edit</button><button class="btn danger" data-wa-delete="${r.id}">Delete</button></div></div>`).join(''):'<div class="empty">No WhatsApp recipients added yet.</div>'}</div>
  <div class="panel"><h2>Reminder settings — manual send only</h2><p class="muted">The time and frequency are saved as preferences only. They do not trigger a WhatsApp message, notification, or background task. At the preferred time, open TYAARA, tap <b>Prepare &amp; open WhatsApp</b>, and tap Send yourself. Automatic sending is not configured in this version.</p></div>`;
  $('#addWaRecipient').onclick=()=>waRecipientForm();
  v.querySelectorAll('[data-wa-send]').forEach(b=>b.onclick=()=>{const r=recipients.find(x=>x.id===b.dataset.waSend);if(r)openWhatsAppReport(r)});
+ v.querySelectorAll('[data-wa-pdf]').forEach(b=>b.onclick=()=>{const r=recipients.find(x=>x.id===b.dataset.waPdf);if(r)generateFinancialPDF('share',r)});
  v.querySelectorAll('[data-wa-edit]').forEach(b=>b.onclick=()=>{const r=recipients.find(x=>x.id===b.dataset.waEdit);if(r)waRecipientForm(r)});
  v.querySelectorAll('[data-wa-delete]').forEach(b=>b.onclick=async()=>{const r=recipients.find(x=>x.id===b.dataset.waDelete);if(!r||!confirm('Delete recipient '+r.recipient_name+'?'))return;const {error}=await db.from('whatsapp_report_recipients').delete().eq('id',r.id).eq('org_id',orgId);if(error)alert(error.message);else whatsappReportsPage(v)});
 }
@@ -128,10 +129,12 @@ function openWhatsAppReport(r){
 }
 
 
-async function generateFinancialPDF(mode='share'){
- const from=$('#pdfFrom')?.value,to=$('#pdfTo')?.value,msgBox=$('#pdfMsg'),button=$('#makePdf');
+async function generateFinancialPDF(mode='share',recipient=null){
+ const todayLocal=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
+ const from=$('#pdfFrom')?.value||(new Date(new Date().getFullYear(),new Date().getMonth(),1).toISOString().slice(0,10)),to=$('#pdfTo')?.value||todayLocal;
+ const msgBox=$('#pdfMsg')||document.createElement('div'),button=$('#makePdf');
  if(!from||!to||from>to){msgBox.innerHTML=msg('Choose a valid date range.');return}
- button.disabled=true;button.textContent='Preparing PDF…';msgBox.innerHTML='';
+ if(button){button.disabled=true;button.textContent='Preparing PDF…'}msgBox.innerHTML='';
  try{
   if(!window.jspdf?.jsPDF){
    await new Promise((resolve,reject)=>{const urls=['https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js','https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js'];let i=0;const load=()=>{if(i>=urls.length){reject(new Error('PDF library could not load. Check internet access and reload TYAARA.'));return}const s=document.createElement('script');s.src=urls[i++];s.onload=()=>window.jspdf?.jsPDF?resolve():load();s.onerror=load;document.head.appendChild(s)};load()});
@@ -169,14 +172,14 @@ async function generateFinancialPDF(mode='share'){
   const blob=doc.output('blob');
   const file=new File([blob],filename,{type:'application/pdf'});
   if(mode==='share'&&navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){
-   try{await navigator.share({files:[file],title:'TYAARA Financial Report',text:'Financial report '+from+' to '+to});msgBox.innerHTML=msg('Share sheet opened. Choose WhatsApp to send the PDF, or Save to Files to keep a local copy.','success');}
+   try{const shareText=recipient?('TYAARA financial report for '+recipient.recipient_name+' ('+recipient.phone_number+'). Period: '+from+' to '+to+'. Please attach this PDF in the WhatsApp chat.'):'TYAARA financial report. Period: '+from+' to '+to+'.';await navigator.share({files:[file],title:'TYAARA Financial Report',text:shareText});msgBox.innerHTML=msg('PDF prepared and shared. In the iPhone share sheet, choose WhatsApp, select the recipient, and tap Send. Or choose Save to Files.','success');}
    catch(shareError){if(shareError.name==='AbortError'){msgBox.innerHTML=msg('Sharing cancelled. Your PDF was not sent. Tap Create PDF & Share to try again.','success');}else{const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);msgBox.innerHTML=msg('The share sheet was unavailable, so the PDF was downloaded. Open it from Files and use Share to send it.','success');}}
   }else{
    const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=filename;a.style.display='none';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
    msgBox.innerHTML=msg('PDF downloaded. On iPhone, open the downloaded PDF, tap Share, then choose Save to Files or WhatsApp.','success');
   }
  }catch(err){msgBox.innerHTML=msg(err.message||'PDF generation failed.');}
- finally{button.disabled=false;button.textContent='Create PDF & Share'}
+ finally{if(button){button.disabled=false;button.textContent='Create PDF & Share'}}
 }
 
 function exportCsv(){const fields=['transaction_date','transaction_type','payee','category','amount','payment_mode','description','status'];const lines=[fields.join(','),...rows.transactions.map(r=>fields.map(k=>'"'+String(r[k]??'').replace(/"/g,'""')+'"').join(','))];const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([lines.join('\n')],{type:'text/csv'}));a.download='tyaara-transactions.csv';a.click();URL.revokeObjectURL(a.href)}
