@@ -140,7 +140,14 @@ async function employeePage(v){
    const {data:created,error:createError}=await db.functions.invoke('create-tyaara-user',{body:{org_id:orgId,username:String(fd.get('username')).trim().toUpperCase(),password:String(fd.get('password')),display_name:String(fd.get('display_name')).trim(),account_type:accountType,permissions}});
    if(createError)throw createError;if(created&&created.error)throw new Error(created.error);
    alert('Account created. Share the User ID and password securely.');await employeePage(v);
-  }catch(err){$('#empMsg').innerHTML=msg(err.message||'Account creation failed.');button.disabled=false;button.textContent='Create account'}
+  }catch(err){
+   let detail=err?.message||'Account creation failed.';
+   if(err?.context&&typeof err.context.json==='function'){
+    try{const payload=await err.context.json();if(payload?.error)detail=payload.error;else detail=JSON.stringify(payload)}catch(_){}
+   }
+   $('#empMsg').innerHTML=msg(detail);
+   button.disabled=false;button.textContent='Create account';
+  }
  };
  v.querySelectorAll('[data-section]').forEach(select=>select.onchange=async()=>{
   const member=data.find(m=>m.id===select.dataset.member);if(!member)return;
