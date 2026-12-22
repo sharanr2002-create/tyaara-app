@@ -53,3 +53,14 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}.boot{padding:40
 
 /* Header spacing: prevent the account name and action buttons from colliding. */
 .topbar .actions{min-width:0;flex:0 1 auto;gap:8px}.topbar .actions>.muted{white-space:nowrap}.notification-btn{flex:0 0 auto}.topbar .actions>.btn{flex:0 0 auto}@media(max-width:900px){.topbar .actions{width:100%;justify-content:flex-end}.topbar .actions>.muted{display:none}}@media(max-width:420px){.topbar .actions{gap:6px}.notification-btn{min-height:36px;padding:0 9px;font-size:11px;gap:5px}.notification-bell{width:17px;height:17px}.notification-count{min-width:17px;height:17px;font-size:10px}}
+
+
+/* Admin-only worker fund tracker */
+.worker-fund-box{margin-top:16px;padding:14px;border:1px solid #dce4ed;border-radius:14px;background:#f7f9fc}
+.worker-fund-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:14px}
+.worker-fund-stats>div{display:flex;flex-direction:column;gap:5px;min-width:0}
+.worker-fund-stats span{font-size:12px;color:#687587}
+.worker-fund-stats strong{font-size:16px;color:#17263c;overflow-wrap:anywhere}
+.worker-fund-stats .fund-positive{color:#18834b}
+.worker-fund-stats .fund-negative{color:#b42335}
+@media(max-width:700px){.worker-fund-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
