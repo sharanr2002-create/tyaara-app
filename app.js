@@ -7,6 +7,7 @@ let sessionEpoch=0;
 let user=null, membership=null, orgId=null, page='Dashboard', rows={events:[],vendors:[],workers:[],transactions:[]};
 const pageHistory=[];
 let pendingWhatsAppPdfFile=null;
+let notificationRefreshTimer=null;
 const sections=['Dashboard','Transactions','Approvals','Events','Vendors','Workers','User Accounts','Reports','WhatsApp Reports'];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const isAdmin=()=>membership?.role==='admin'; const perm=s=>isAdmin()?'full':(membership?.permissions?.[s]||'none'); const can=(s,l='view')=>{let p=perm(s);return p==='full'||(l==='view'&&['view','add','edit'].includes(p))||(l==='add'&&['add','edit'].includes(p))||(l==='edit'&&p==='edit')};
@@ -18,6 +19,7 @@ function clearSessionWorkspace(){
  user=null;membership=null;orgId=null;page='Dashboard';pageHistory.length=0;
  rows={events:[],vendors:[],workers:[],transactions:[]};
  pendingWhatsAppPdfFile=null;
+ if(notificationRefreshTimer){clearInterval(notificationRefreshTimer);notificationRefreshTimer=null}
 }
 async function boot(){
  const epoch=++sessionEpoch;
@@ -37,7 +39,7 @@ async function boot(){
   await withTimeout(loadAll(epoch,activeOrgId),'Workspace data loading',20000);
   if(epoch!==sessionEpoch)return;
   page='Dashboard';pageHistory.length=0;
-  render();
+  render();startNotificationRefresh();
  }catch(error){
   if(epoch!==sessionEpoch)return;
   console.error('TYAARA startup failed:',error);
@@ -65,7 +67,7 @@ function pinTyaaraToHome(){
  else if(/Android/.test(ua)){alert('To install TYAARA on Android:\n\n1. Open the browser menu (three dots).\n2. Tap Install app or Add to Home screen.\n3. Confirm Install.');}
  else{alert('To install TYAARA on your computer, open your browser menu and choose Install TYAARA or Install app, if available. You can also bookmark this page.');}
 }
-function shell(){return `<div class="app-shell"><aside class="sidebar" id="sidebar"><div class="brand">TYA<span>A</span>RA</div><div class="nav">${sections.filter(s=>s==='Dashboard'||(s==='Approvals'&&isAdmin())||(s==='User Accounts'&&isAdmin())||(s==='Transactions'&&can('transactions'))||(s==='Reports'&&can('transactions'))||(s==='WhatsApp Reports'&&isAdmin())||(s==='Events'&&can('events'))||(s==='Vendors'&&can('vendors'))||(s==='Workers'&&can('workers'))).map(s=>`<button data-page="${s}" class="${page===s?'active':''}">${({Dashboard:'◫',Transactions:'↔',Approvals:'✓',Events:'◇',Vendors:'▣',Workers:'♙','User Accounts':'♧',Reports:'▤','WhatsApp Reports':'◉'})[s]} &nbsp; ${s}</button>`).join('')}</div><div class="side-foot">Signed in as ${esc(membership.display_name)}<br>${esc(membership.role)}</div></aside><main class="main"><header class="topbar"><div><button class="btn soft mobile-menu" id="menuBtn">☰</button> ${page!=='Dashboard'?"<button type=\"button\" id=\"backBtn\" aria-label=\"Go back\" style=\"display:inline-flex!important;align-items:center;gap:5px;padding:9px 12px;margin-left:5px;border:1px solid #d5dce5;border-radius:10px;background:#eef1f5;color:#17263c;font-size:14px;font-weight:700;white-space:nowrap\">← Back</button>":''} <strong>${esc(page==='Employees'?'User Accounts':page)}</strong></div><div class="actions"><span class="muted">${esc(membership.display_name)}</span><button class="btn soft" id="pinApp">⌂ Pin app</button><button class="btn soft" id="signOut">Sign out</button></div></header><section class="content" id="view"></section></main></div>`}
+function shell(){return `<div class="app-shell"><aside class="sidebar" id="sidebar"><div class="brand">TYA<span>A</span>RA</div><div class="nav">${sections.filter(s=>s==='Dashboard'||(s==='Approvals'&&isAdmin())||(s==='User Accounts'&&isAdmin())||(s==='Transactions'&&can('transactions'))||(s==='Reports'&&can('transactions'))||(s==='WhatsApp Reports'&&isAdmin())||(s==='Events'&&can('events'))||(s==='Vendors'&&can('vendors'))||(s==='Workers'&&can('workers'))).map(s=>`<button data-page="${s}" class="${page===s?'active':''}">${({Dashboard:'◫',Transactions:'↔',Approvals:'✓',Events:'◇',Vendors:'▣',Workers:'♙','User Accounts':'♧',Reports:'▤','WhatsApp Reports':'◉'})[s]} &nbsp; ${s}</button>`).join('')}</div><div class="side-foot">Signed in as ${esc(membership.display_name)}<br>${esc(membership.role)}</div></aside><main class="main"><header class="topbar"><div><button class="btn soft mobile-menu" id="menuBtn">☰</button> ${page!=='Dashboard'?"<button type=\"button\" id=\"backBtn\" aria-label=\"Go back\" style=\"display:inline-flex!important;align-items:center;gap:5px;padding:9px 12px;margin-left:5px;border:1px solid #d5dce5;border-radius:10px;background:#eef1f5;color:#17263c;font-size:14px;font-weight:700;white-space:nowrap\">← Back</button>":''} <strong>${esc(page==='Employees'?'User Accounts':page)}</strong></div><div class="actions"><span class="muted">${esc(membership.display_name)}</span>${notificationButton()}<button class="btn soft" id="pinApp">⌂ Pin app</button><button class="btn soft" id="signOut">Sign out</button></div></header><section class="content" id="view"></section></main></div>`}
 function navigateTo(next){if(!next||next===page)return;if(next==='Dashboard')pageHistory.length=0;else pageHistory.push(page);page=next;render()}
 function goBack(){const previous=pageHistory.pop();page=previous||'Dashboard';render()}
 async function finishLocalSignOut(){
@@ -88,7 +90,27 @@ async function finishLocalSignOut(){
  clearSessionWorkspace();
  loginView();
 }
-function render(){ $('#app').innerHTML=shell();document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>navigateTo(b.dataset.page));$('#backBtn')?.addEventListener('click',goBack);$('#menuBtn')?.addEventListener('click',()=>$('#sidebar').classList.toggle('open'));$('#signOut').onclick=async()=>{const button=$('#signOut');if(button){button.disabled=true;button.textContent='Signing out…'}clearSessionWorkspace();$('#app').innerHTML='<div class="login-wrap"><div class="login"><div class="brand">TYAARA</div><p>Signing out and clearing this workspace…</p></div></div>';await finishLocalSignOut()};$('#pinApp')?.addEventListener('click',pinTyaaraToHome);renderPage()}
+function render(){ $('#app').innerHTML=shell();document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>navigateTo(b.dataset.page));$('#backBtn')?.addEventListener('click',goBack);$('#menuBtn')?.addEventListener('click',()=>$('#sidebar').classList.toggle('open'));$('#signOut').onclick=async()=>{const button=$('#signOut');if(button){button.disabled=true;button.textContent='Signing out…'}clearSessionWorkspace();$('#app').innerHTML='<div class="login-wrap"><div class="login"><div class="brand">TYAARA</div><p>Signing out and clearing this workspace…</p></div></div>';await finishLocalSignOut()};$('#pinApp')?.addEventListener('click',pinTyaaraToHome);$('#approvalNotifications')?.addEventListener('click',async()=>{await refreshNotificationRows();navigateTo('Approvals')});renderPage()}
+function notificationButton(){
+ if(!isAdmin())return '';
+ const count=rows.transactions.filter(t=>t.status==='pending').length;
+ return '<button type="button" class="notification-btn" id="approvalNotifications" aria-label="Pending approvals" title="Pending approvals">♧<span class="notification-count" id="approvalNotificationCount" '+(count?'':'hidden')+'>'+(count>99?'99+':count)+'</span></button>';
+}
+async function refreshNotificationRows(){
+ if(!user||!orgId||!isAdmin())return;
+ const epoch=sessionEpoch,activeOrgId=orgId;
+ const {data,error}=await db.from('transactions').select('*').eq('org_id',activeOrgId).order('transaction_date',{ascending:false});
+ if(error||epoch!==sessionEpoch)return;
+ rows.transactions=data||[];
+ const count=rows.transactions.filter(t=>t.status==='pending').length;
+ const badge=$('#approvalNotificationCount');
+ if(badge){badge.textContent=count>99?'99+':String(count);badge.hidden=count===0}
+ if(page==='Dashboard'||page==='Approvals')renderPage();
+}
+function startNotificationRefresh(){
+ if(notificationRefreshTimer)clearInterval(notificationRefreshTimer);
+ notificationRefreshTimer=setInterval(()=>{if(document.visibilityState==='visible')refreshNotificationRows()},20000);
+}
 function dashCard(kind,icon,label,value){return '<article class="dash-card '+kind+'"><span class="dash-icon">'+icon+'</span><span class="dash-label">'+label+'</span><strong>'+value+'</strong></article>'}
 function stat(label,value){return `<div class="stat"><small>${label}</small><b>${value}</b></div>`}
 function table(headers,body){return `<div class="panel"><table><thead><tr>${headers.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${body||`<tr><td colspan="${headers.length}" class="empty">No records yet</td></tr>`}</tbody></table></div>`}
