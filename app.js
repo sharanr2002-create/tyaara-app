@@ -4,7 +4,7 @@ const SUPABASE_PUBLISHABLE_KEY='sb_publishable_tuG4FRzmIvg1X4eSuKhlnA_hPaFC4G6';
 const {createClient}=supabase; const db=createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
 const $=s=>document.querySelector(s); const money=n=>'₹'+Number(n||0).toLocaleString('en-IN',{maximumFractionDigits:2});
 let sessionEpoch=0;
-let user=null, membership=null, orgId=null, page='Dashboard', rows={events:[],vendors:[],workers:[],transactions:[]};
+let user=null, membership=null, orgId=null, page='Dashboard', rows={events:[],vendors:[],workers:[],transactions:[],memberships:[]};
 const pageHistory=[];
 let pendingWhatsAppPdfFile=null;
 let notificationRefreshTimer=null;
@@ -17,14 +17,14 @@ function withTimeout(promise,label,ms=12000){return Promise.race([promise,new Pr
 function clearSessionWorkspace(){
  sessionEpoch++;
  user=null;membership=null;orgId=null;page='Dashboard';pageHistory.length=0;
- rows={events:[],vendors:[],workers:[],transactions:[]};
+ rows={events:[],vendors:[],workers:[],transactions:[],memberships:[]};
  pendingWhatsAppPdfFile=null;
  if(notificationRefreshTimer){clearInterval(notificationRefreshTimer);notificationRefreshTimer=null}
 }
 async function boot(){
  const epoch=++sessionEpoch;
  user=null;membership=null;orgId=null;page='Dashboard';pageHistory.length=0;
- rows={events:[],vendors:[],workers:[],transactions:[]};pendingWhatsAppPdfFile=null;
+ rows={events:[],vendors:[],workers:[],transactions:[],memberships:[]};pendingWhatsAppPdfFile=null;
  try{
   const sessionResult=await withTimeout(db.auth.getSession(),'Session check');
   if(epoch!==sessionEpoch)return;
@@ -56,6 +56,9 @@ async function loadAll(epoch=sessionEpoch,activeOrgId=orgId){
   if(epoch!==sessionEpoch)return;
   if(error){console.warn(n,error.message);rows[n]=[]}else rows[n]=data||[];
  }
+ const {data:members,error:membersError}=await db.from('org_memberships').select('user_id,display_name,username').eq('org_id',activeOrgId);
+ if(epoch!==sessionEpoch)return;
+ if(membersError){console.warn('Could not load transaction creator names:',membersError.message);rows.memberships=[]}else rows.memberships=members||[];
 }
 let tyaaraInstallPrompt=null;
 window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();tyaaraInstallPrompt=event});
@@ -94,7 +97,7 @@ function render(){ $('#app').innerHTML=shell();document.querySelectorAll('[data-
 function notificationButton(){
  if(!isAdmin())return '';
  const count=rows.transactions.filter(t=>t.status==='pending').length;
- return '<button type="button" class="notification-btn '+(count?'has-pending':'all-clear')+'" id="approvalNotifications" aria-label="'+(count?count+' pending approvals':'All approvals complete')+'" title="'+(count?count+' pending approvals':'All approvals complete')+'">Notifications <span class="notification-count" id="approvalNotificationCount" '+(count?'':'hidden')+'>'+(count>99?'99+':count)+'</span></button>';
+ return '<button type="button" class="notification-btn '+(count?'has-pending':'all-clear')+'" id="approvalNotifications" aria-label="'+(count?count+' pending approvals':'All approvals complete')+'" title="'+(count?count+' pending approvals':'All approvals complete')+'"><svg class="notification-bell" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg><span>Notifications</span><span class="notification-count" id="approvalNotificationCount">'+(count>99?'99+':count)+'</span></button>';
 }
 async function refreshNotificationRows(){
  if(!user||!orgId||!isAdmin())return;
@@ -104,7 +107,7 @@ async function refreshNotificationRows(){
  rows.transactions=data||[];
  const count=rows.transactions.filter(t=>t.status==='pending').length;
  const badge=$('#approvalNotificationCount');
- if(badge){badge.textContent=count>99?'99+':String(count);badge.hidden=count===0;const button=badge.closest('#approvalNotifications');if(button){button.classList.toggle('has-pending',count>0);button.classList.toggle('all-clear',count===0);button.setAttribute('aria-label',count?count+' pending approvals':'All approvals complete');button.title=count?count+' pending approvals':'All approvals complete'}}
+ if(badge){badge.textContent=count>99?'99+':String(count);const button=badge.closest('#approvalNotifications');if(button){button.classList.toggle('has-pending',count>0);button.classList.toggle('all-clear',count===0);button.setAttribute('aria-label',count?count+' pending approvals':'All approvals complete');button.title=count?count+' pending approvals':'All approvals complete'}}
  if(page==='Dashboard'||page==='Approvals')renderPage();
 }
 function startNotificationRefresh(){
@@ -132,7 +135,7 @@ $('#makePdf').onclick=()=>generateFinancialPDF('share');$('#sendPdfWhatsApp').on
 $('#waFromDashboard')?.addEventListener('click',()=>{page='WhatsApp Reports';render()});$('#goReports').onclick=()=>{page='Reports';render()};$('#dashAllTransactions').onclick=()=>{page='Transactions';render()};return}
 if(page==='Transactions'){
  const adminEdit=isAdmin();
- const headers=['Date','Type','Payee','Category','Amount','Mode','Event','Status'];if(adminEdit)headers.push('Action');
+ const headers=['Date','Type','Payee','Added by','Category','Amount','Mode','Event','Status'];if(adminEdit)headers.push('Action');
  const grouped={};
  rows.transactions.forEach(t=>{const key=String(t.transaction_date||'').slice(0,7)||'undated';(grouped[key]??=[]).push(t)});
  const monthKeys=Object.keys(grouped).sort((a,b)=>b.localeCompare(a));
@@ -143,7 +146,7 @@ if(page==='Transactions'){
   const expense=approved.filter(t=>String(t.transaction_type||'').toLowerCase()==='expense').reduce((sum,t)=>sum+(Number(t.amount)||0),0);
   const monthLabel=key==='undated'?'Date not set':new Date(Number(key.slice(0,4)),Number(key.slice(5,7))-1,1).toLocaleDateString('en-IN',{month:'long',year:'numeric'});
   const heading='<tr class="transaction-month-row"><td colspan="'+headers.length+'"><div class="transaction-month-heading"><strong>'+esc(monthLabel)+'</strong><span class="transaction-month-totals"><span class="month-income">Income: '+money(income)+'</span><span class="month-expense">Expenses: '+money(expense)+'</span></span></div></td></tr>';
-  const records=items.map(t=>`<tr><td>${esc(t.transaction_date)}</td><td>${esc(t.transaction_type)}</td><td>${esc(t.payee)}</td><td>${esc(t.category)}</td><td>${money(t.amount)}</td><td>${esc(t.payment_mode)}</td><td>${esc(rows.events.find(e=>e.id===t.event_id)?.name||'—')}</td><td><span class="tag ${t.status}">${t.status}</span></td>${adminEdit?`<td><button type="button" class="btn soft" data-edit-txn="${esc(t.id)}">Edit</button></td>`:''}</tr>`).join('');
+  const records=items.map(t=>{const creator=rows.memberships.find(m=>m.user_id===t.created_by);const addedBy=creator?.display_name||creator?.username||'Unknown user';return `<tr><td>${esc(t.transaction_date)}</td><td>${esc(t.transaction_type)}</td><td>${esc(t.payee)}</td><td>${esc(addedBy)}</td><td>${esc(t.category)}</td><td>${money(t.amount)}</td><td>${esc(t.payment_mode)}</td><td>${esc(rows.events.find(e=>e.id===t.event_id)?.name||'—')}</td><td><span class="tag ${t.status}">${t.status}</span></td>${adminEdit?`<td><button type="button" class="btn soft" data-edit-txn="${esc(t.id)}">Edit</button></td>`:''}</tr>`}).join('');
   return heading+records;
  }).join('');
  v.innerHTML=`<div class="page-head"><h1>Transactions</h1>${can('transactions','add')?'<button class="btn gold" id="addTxn">+ Add transaction</button>':''}</div><div id="formArea"></div>${table(headers,body||'<tr><td colspan="'+headers.length+'">No transactions yet</td></tr>')}`;
