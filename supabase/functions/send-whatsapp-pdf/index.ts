@@ -14,7 +14,9 @@ Deno.serve(async (req) => {
 
   try {
     const url = Deno.env.get("SUPABASE_URL");
-    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || Deno.env.get("SUPABASE_SECRET_KEY");
+    let secretKeyMap: Record<string, string> = {};
+    try { secretKeyMap = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}"); } catch { secretKeyMap = {}; }
+    const serviceKey = secretKeyMap.default || Object.values(secretKeyMap)[0] || Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || Deno.env.get("SUPABASE_SECRET_KEY");
     const metaToken = Deno.env.get("WHATSAPP_ACCESS_TOKEN");
     const phoneNumberId = Deno.env.get("WHATSAPP_PHONE_NUMBER_ID");
     const apiVersion = Deno.env.get("WHATSAPP_API_VERSION");
