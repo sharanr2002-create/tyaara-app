@@ -34,10 +34,28 @@ Deno.serve(async (req) => {
     const accessToken = authorization.replace(/^Bearer\s+/i, "");
     if (!accessToken) return json({ error: "Sign in to TYAARA first." }, 401);
 
-    const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
-    const { data: authData, error: authError } = await admin.auth.getUser(accessToken);
+    // Validate the browser's bearer token using the public Auth client.
+    // Keep the service-key client separate for privileged database operations.
+    const sessionClient = createClient(url, authKey, {
+      global: { headers: { Authorization: `Bearer ${accessToken}` } },
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const { data: authData, error: authError } = await sessionClient.auth.getUser();
     const caller = authData?.user;
-    if (authError || !caller) return json({ error: "Your TYAARA session has expired. Sign in again." }, 401);
+    if (authError || !caller) {
+      console.error("admin-edit-transaction: bearer token validation failed", {
+        message: authError?.message ?? "No authenticated user returned",
+        status: authError?.status ?? null,
+      });
+      return json({
+        error: "TYAARA could not validate your current login session. Please sign out and sign in again.",
+        diagnostic: authError?.message ?? null,
+      }, 401);
+    }
+
+    const admin = createClient(url, serviceKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
 
     const body = await req.json();
     const username = String(body?.username || "").trim().toUpperCase();
