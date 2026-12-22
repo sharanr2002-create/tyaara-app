@@ -97,3 +97,12 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}.boot{padding:40
  .topbar{flex-wrap:wrap;padding:9px 14px}
 }
 @media(min-width:1051px){.sidebar-backdrop{display:none!important}.sidebar{transform:none!important}}
+
+/* Reliable outside-click dismissal for the mobile navigation drawer. */
+@media(max-width:1050px){
+ .sidebar{display:flex!important;z-index:10001!important;box-shadow:12px 0 32px rgba(10,20,35,.22)!important}
+ .sidebar:not(.open){transform:translateX(-110%)!important;visibility:hidden;pointer-events:none}
+ .sidebar.open{transform:translateX(0)!important;visibility:visible;pointer-events:auto}
+ .sidebar-backdrop{z-index:10000!important;display:block!important;position:fixed!important;inset:0!important;opacity:0;visibility:hidden;pointer-events:none}
+ .sidebar-backdrop.visible{opacity:1!important;visibility:visible!important;pointer-events:auto!important}
+}
