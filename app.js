@@ -134,10 +134,19 @@ async function invokeAdminEdit(body){
   session=refreshed.data.session;
  }
  if(!session?.access_token)throw new Error("No active TYAARA login session. Please sign in again.");
- return await db.functions.invoke('admin-edit-transaction',{
-  body,
-  headers:{Authorization:'Bearer '+session.access_token}
+ const response=await fetch(SUPABASE_URL+'/functions/v1/admin-edit-transaction',{
+  method:'POST',
+  cache:'no-store',
+  headers:{
+   'Content-Type':'application/json',
+   'apikey':SUPABASE_PUBLISHABLE_KEY,
+   'Authorization':'Bearer '+session.access_token
+  },
+  body:JSON.stringify(body)
  });
+ let data={};
+ try{data=await response.json()}catch(_){data={error:'The server returned an unreadable response.'}}
+ return {data,error:response.ok?null:{message:data?.error||('Edge Function returned HTTP '+response.status),status:response.status,context:{clone:()=>({json:async()=>data,text:async()=>JSON.stringify(data)})}}};
 }
 function transactionEditForm(record){
  if(!isAdmin()){alert('Only TYAARA admins can edit transactions.');return}
@@ -159,7 +168,7 @@ function transactionEditForm(record){
   const {data,error}=verifyResult||{};
   let serverMessage=data?.error||'';
   if(error?.context&&typeof error.context.clone==='function'){
-   try{const payload=await error.context.clone().json();serverMessage=payload?.error||payload?.message||serverMessage}
+   try{const payload=await error.context.clone().json();serverMessage=payload?.error||payload?.message||serverMessage;if(payload?.diagnostic)serverMessage+=' — '+(typeof payload.diagnostic==='string'?payload.diagnostic:JSON.stringify(payload.diagnostic))}
    catch{try{serverMessage=await error.context.clone().text()||serverMessage}catch{}}
   }
   if(error||!data?.verified){
