@@ -38,7 +38,7 @@ begin
     person_name := coalesce(new.payee, 'NA');
   end if;
 
-  name_parts := regexp_split_to_array(upper(regexp_replace(btrim(person_name), '\\s+', ' ', 'g')), ' ');
+  name_parts := regexp_split_to_array(upper(regexp_replace(btrim(person_name), '\s+', ' ', 'g')), ' ');
   if coalesce(array_length(name_parts, 1), 0) > 1 then
     initials := left(regexp_replace(name_parts[1], '[^A-Z0-9]', '', 'g'), 1)
       || left(regexp_replace(name_parts[array_length(name_parts, 1)], '[^A-Z0-9]', '', 'g'), 1);
@@ -64,7 +64,7 @@ $$;
 
 drop trigger if exists tyaara_assign_transaction_code on public.transactions;
 create trigger tyaara_assign_transaction_code
-before insert on public.transactions
+before insert or update of transaction_code on public.transactions
 for each row execute function public.tyaara_assign_transaction_code();
 
 -- Backfill existing records through the same generator.
