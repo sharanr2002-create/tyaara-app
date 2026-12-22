@@ -4,7 +4,7 @@ const SUPABASE_PUBLISHABLE_KEY='sb_publishable_tuG4FRzmIvg1X4eSuKhlnA_hPaFC4G6';
 const {createClient}=supabase; const db=createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
 const $=s=>document.querySelector(s); const money=n=>'₹'+Number(n||0).toLocaleString('en-IN',{maximumFractionDigits:2});
 let sessionEpoch=0;
-let user=null, membership=null, orgId=null, page='Dashboard', rows={events:[],vendors:[],workers:[],transactions:[],memberships:[]};
+let user=null, membership=null, orgId=null, page='Dashboard', rows={events:[],vendors:[],workers:[],transactions:[],memberships:[],workerFunds:[]};
 const pageHistory=[];
 let pendingWhatsAppPdfFile=null;
 let notificationRefreshTimer=null;
@@ -17,7 +17,7 @@ function withTimeout(promise,label,ms=12000){return Promise.race([promise,new Pr
 function clearSessionWorkspace(){
  sessionEpoch++;
  user=null;membership=null;orgId=null;page='Dashboard';pageHistory.length=0;
- rows={events:[],vendors:[],workers:[],transactions:[],memberships:[]};
+ rows={events:[],vendors:[],workers:[],transactions:[],memberships:[],workerFunds:[]};
  pendingWhatsAppPdfFile=null;
  if(notificationRefreshTimer){clearInterval(notificationRefreshTimer);notificationRefreshTimer=null}
 }
@@ -59,6 +59,7 @@ async function loadAll(epoch=sessionEpoch,activeOrgId=orgId){
  const {data:members,error:membersError}=await db.from('org_memberships').select('user_id,display_name,username').eq('org_id',activeOrgId);
  if(epoch!==sessionEpoch)return;
  if(membersError){console.warn('Could not load transaction creator names:',membersError.message);rows.memberships=[]}else rows.memberships=members||[];
+ if(isAdmin()){const funds=await db.from('worker_fund_allocations').select('id,org_id,worker_id,allocated_amount').eq('org_id',activeOrgId);if(epoch!==sessionEpoch)return;if(funds.error){console.warn('Could not load worker funds:',funds.error.message);rows.workerFunds=[]}else rows.workerFunds=funds.data||[]}else rows.workerFunds=[];
 }
 let tyaaraInstallPrompt=null;
 window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();tyaaraInstallPrompt=event});
@@ -158,11 +159,12 @@ if(page==='Approvals'){v.innerHTML=`<div class="page-head"><h1>Approval queue</h
 if(['Events','Vendors','Workers'].includes(page)){
  const key=page.toLowerCase(),allowed=can(key,'add'),editable=key==='events'?isAdmin():can(key,'edit'),deletable=key==='events'?isAdmin():(isAdmin()||perm(key)==='full'),data=rows[key];
  if(key==='workers'||key==='vendors'){
-  const noun=key==='workers'?'Worker':'Vendor',amountLabel=key==='workers'?'Wage amount':'Agreed amount';
-  const cards=data.map(x=>'<article class="person-card"><div class="person-card-main"><div class="person-card-title">'+esc(x.name)+'</div><div class="person-card-phone">'+esc(x.phone||'No phone number')+'</div><div class="person-card-amount"><span>'+amountLabel+'</span><strong>'+money(key==='workers'?x.wage_amount:x.agreed_amount)+'</strong></div></div><div class="person-card-actions">'+(editable?'<button class="btn soft" type="button" data-edit-master="'+esc(x.id)+'">Edit details</button>':'')+(deletable?'<button class="btn danger" type="button" data-delete-master="'+esc(x.id)+'">Delete record</button>':'')+'</div></article>').join('');
+  const noun=key==='workers'?'Worker':'Vendor',amountLabel='Agreed amount';
+  const cards=data.map(x=>{const fund=key==='workers'?(rows.workerFunds.find(z=>z.worker_id===x.id)||null):null;const assigned=Number(fund?.allocated_amount||0);const linked=key==='workers'?rows.transactions.filter(t=>t.worker_id===x.id&&String(t.transaction_type).toLowerCase()==='expense'):[];const spent=linked.filter(t=>t.status==='approved').reduce((sum,t)=>sum+Number(t.amount||0),0);const pending=linked.filter(t=>t.status==='pending').reduce((sum,t)=>sum+Number(t.amount||0),0);const balance=assigned-spent;const fundHtml=key==='workers'&&isAdmin()?'<div class="worker-fund-box"><div class="worker-fund-stats"><div><span>Money assigned</span><strong>'+money(assigned)+'</strong></div><div><span>Approved spent</span><strong>'+money(spent)+'</strong></div><div><span>Remaining balance</span><strong class="'+(balance<0?'fund-negative':'fund-positive')+'">'+money(balance)+'</strong></div><div><span>Pending expenses</span><strong>'+money(pending)+'</strong></div></div><button type="button" class="btn gold" data-assign-funds="'+esc(x.id)+'">'+(fund?'Update assigned money':'Assign money')+'</button></div>':'';return '<article class="person-card"><div class="person-card-main"><div class="person-card-title">'+esc(x.name)+'</div><div class="person-card-phone">'+esc(x.phone||'No phone number')+'</div>'+(key==='vendors'?'<div class="person-card-amount"><span>'+amountLabel+'</span><strong>'+money(x.agreed_amount)+'</strong></div>':'')+fundHtml+'</div><div class="person-card-actions">'+(editable?'<button class="btn soft" type="button" data-edit-master="'+esc(x.id)+'">Edit details</button>':'')+(deletable?'<button class="btn danger" type="button" data-delete-master="'+esc(x.id)+'">Delete record</button>':'')+'</div></article>'}).join('');
   v.innerHTML='<div class="page-head"><h1>'+page+'</h1>'+(allowed?'<button class="btn gold" id="addMaster">+ Add '+noun.toLowerCase()+'</button>':'')+'</div><div id="formArea"></div><div class="person-list">'+(cards||'<div class="panel empty">No '+key+' added yet.</div>')+'</div>';
   $('#addMaster')?.addEventListener('click',()=>masterForm(key));
   v.querySelectorAll('[data-edit-master]').forEach(b=>b.onclick=()=>masterForm(key,data.find(x=>x.id===b.dataset.editMaster)));
+  v.querySelectorAll('[data-assign-funds]').forEach(b=>b.onclick=()=>assignWorkerFunds(data.find(x=>x.id===b.dataset.assignFunds)));
   v.querySelectorAll('[data-delete-master]').forEach(b=>b.onclick=async()=>{
    const record=data.find(x=>x.id===b.dataset.deleteMaster);if(!record||!confirm('Permanently delete '+record.name+'?'))return;
    b.disabled=true;const {error}=await db.from(key).delete().eq('id',record.id).eq('org_id',orgId);
@@ -226,7 +228,7 @@ function transactionForm(){
    org_id:orgId,transaction_date:fd.get('transaction_date'),transaction_type:fd.get('transaction_type'),
    payee:fd.get('payee'),category:fd.get('category'),amount:Number(fd.get('amount')),
    payment_mode:fd.get('payment_mode'),event_id:fd.get('event_id')||null,
-   description:fd.get('description'),created_by:user.id,status:'pending'
+   description:fd.get('description'),worker_id:kind==='worker'?partyId.value:null,created_by:user.id,status:'pending'
   };
   const b=form.querySelector('button[type="submit"]');b.disabled=true;b.textContent='Submitting…';
   const {data,error}=await db.from('transactions').insert(payload).select().single();
@@ -241,15 +243,25 @@ function transactionForm(){
   await loadAll();page='Transactions';render();
  };
 }
+async function assignWorkerFunds(worker){
+ if(!isAdmin()||!worker){alert('Only admins can assign worker funds.');return}
+ const current=rows.workerFunds.find(x=>x.worker_id===worker.id),amount=prompt('Enter the total amount currently assigned to '+worker.name+' (₹):',String(current?.allocated_amount??''));
+ if(amount===null)return;
+ const value=Number(String(amount).replace(/,/g,''));
+ if(!Number.isFinite(value)||value<0){alert('Enter a valid amount of zero or more.');return}
+ const {error}=await db.from('worker_fund_allocations').upsert({org_id:orgId,worker_id:worker.id,allocated_amount:value,created_by:user.id},{onConflict:'org_id,worker_id'});
+ if(error){alert('Could not save assigned funds: '+error.message);return}
+ await loadAll();render();
+}
 function masterForm(key,record=null){
- const labels={events:['Event name','Event date','Description'],vendors:['Vendor name','Phone','Agreed amount'],workers:['Worker name','Phone','Wage amount']};
+ const labels={events:['Event name','Event date','Description'],vendors:['Vendor name','Phone','Agreed amount'],workers:['Worker name','Phone']};
  if(key==='events'&&record&&!isAdmin()){alert('Only admins can edit events.');return}
  if(!isAdmin()&&!can(key,record?'edit':'add')){alert('You do not have permission to '+(record?'edit':'add')+' this record.');return}
- const f=$('#formArea'),editing=!!record,amountName=key==='vendors'?'agreed_amount':'wage_amount';
+ const f=$('#formArea'),editing=!!record,amountName='agreed_amount';
  f.innerHTML=`<div class="panel"><h2>${editing?'Edit':'Add'} ${key.slice(0,-1)}</h2><form id="masterForm">
  <div class="form-grid"><div class="field"><label>${labels[key][0]}</label><input name="name" required maxlength="120" value="${esc(record?.name||'')}"></div>
  <div class="field"><label>${labels[key][1]}</label><input name="${key==='events'?'event_date':'phone'}" ${key==='events'?'type="date"':'type="tel"'} value="${esc(key==='events'?(record?.event_date||''):(record?.phone||''))}"></div>
- <div class="field wide"><label>${labels[key][2]}</label><input name="${key==='events'?'description':amountName}" ${key==='events'?'':'type="number" min="0" step="0.01"'} value="${esc(key==='events'?(record?.description||''):(record?.[amountName]??''))}"></div></div>
+ ${key==='workers'?'':`<div class="field wide"><label>${labels[key][2]}</label><input name="${key==='events'?'description':amountName}" ${key==='events'?'':'type="number" min="0" step="0.01"'} value="${esc(key==='events'?(record?.description||''):(record?.[amountName]??''))}"></div>`}</div>
  <div class="actions"><button type="submit" class="btn gold">${editing?'Save changes':'Save'}</button><button class="btn soft" type="button" id="cancelMaster">Cancel</button></div><div id="masterMsg"></div></form></div>`;
  $('#cancelMaster').onclick=()=>f.innerHTML='';
  $('#masterForm').onsubmit=async e=>{
@@ -257,7 +269,7 @@ function masterForm(key,record=null){
   const fd=new FormData(e.currentTarget),payload={name:String(fd.get('name')||'').trim()};
   if(!payload.name){$('#masterMsg').innerHTML=msg('Enter a name.');return}
   if(key==='events'){payload.event_date=fd.get('event_date')||null;payload.description=String(fd.get('description')||'').trim()}
-  else{payload.phone=String(fd.get('phone')||'').trim();payload[amountName]=Number(fd.get(amountName)||0);if(!Number.isFinite(payload[amountName])||payload[amountName]<0){$('#masterMsg').innerHTML=msg('Enter a valid amount.');return}}
+  else{payload.phone=String(fd.get('phone')||'').trim();if(key==='vendors'){payload[amountName]=Number(fd.get(amountName)||0);if(!Number.isFinite(payload[amountName])||payload[amountName]<0){$('#masterMsg').innerHTML=msg('Enter a valid amount.');return}}}
   const button=e.currentTarget.querySelector('button[type="submit"]');button.disabled=true;button.textContent=editing?'Saving…':'Adding…';
   try{
    const query=editing?db.from(key).update(payload).eq('id',record.id).eq('org_id',orgId):db.from(key).insert({...payload,org_id:orgId,created_by:user.id});
