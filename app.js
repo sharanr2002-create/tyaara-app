@@ -243,15 +243,15 @@ function openWhatsAppReport(r){
 }
 
 
-function openRecipientPdf(recipient){const chatWindow=window.open('about:blank','_blank');return generateFinancialPDF('whatsapp',recipient,chatWindow)}
+function openRecipientPdf(recipient){return generateFinancialPDF('whatsapp',recipient,null)}
 async function startWhatsAppPdfFlow(){
- const chatWindow=window.open('about:blank','_blank');const box=$('#pdfMsg');
+ const chatWindow=null;const box=$('#pdfMsg');
  if(!isAdmin()){chatWindow?.close();if(box)box.innerHTML=msg('Only an admin can use saved WhatsApp recipients.');return}
  try{const {data,error}=await db.from('whatsapp_report_recipients').select('*').eq('org_id',orgId).eq('is_enabled',true).order('created_at',{ascending:false});
   if(error)throw error;const recipients=data||[];
   if(!recipients.length){chatWindow?.close();if(box)box.innerHTML=msg('No enabled WhatsApp recipients found. Add or enable a recipient in WhatsApp Reports.');return}
-  if(recipients.length===1){await generateFinancialPDF('whatsapp',recipients[0],chatWindow);return}
-  chatWindow?.close();if(!box)return;box.innerHTML='<div class="panel"><b>Choose a saved WhatsApp recipient</b><div class="actions" id="pdfWaRecipientChoices">'+recipients.map(r=>'<button type="button" class="btn soft" data-pdf-wa-recipient="'+esc(r.id)+'">'+esc(r.recipient_name)+' · '+esc(r.phone_number)+'</button>').join('')+'</div></div>';
+  if(recipients.length===1){await generateFinancialPDF('whatsapp',recipients[0],null);return}
+  if(!box)return;box.innerHTML='<div class="panel"><b>Choose a saved WhatsApp recipient</b><div class="actions" id="pdfWaRecipientChoices">'+recipients.map(r=>'<button type="button" class="btn soft" data-pdf-wa-recipient="'+esc(r.id)+'">'+esc(r.recipient_name)+' · '+esc(r.phone_number)+'</button>').join('')+'</div></div>';
   box.querySelectorAll('[data-pdf-wa-recipient]').forEach(b=>b.onclick=()=>{const recipient=recipients.find(r=>r.id===b.dataset.pdfWaRecipient);if(recipient)openRecipientPdf(recipient)});
  }catch(err){chatWindow?.close();if(box)box.innerHTML=msg(err.message||'Could not load saved WhatsApp recipients.')}
 }
@@ -298,10 +298,18 @@ async function generateFinancialPDF(mode='share',recipient=null,chatWindow=null)
   const blob=doc.output('blob');
   const file=new File([blob],filename,{type:'application/pdf'});
   if(mode==='whatsapp'&&recipient){
-    const downloadUrl=URL.createObjectURL(blob);const link=document.createElement('a');link.href=downloadUrl;link.download=filename;link.style.display='none';document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(downloadUrl),60000);
-    const chatUrl='https://wa.me/'+String(recipient.phone_number).replace(/\D/g,'')+'?text='+encodeURIComponent('TYAARA financial report ('+from+' to '+to+'). The PDF has been downloaded. Please find and attach it to this chat.');
-    if(chatWindow&&!chatWindow.closed){chatWindow.location.href=chatUrl;msgBox.innerHTML=msg('PDF created. WhatsApp is opening the saved chat for '+esc(recipient.recipient_name)+'. Attach the downloaded PDF and tap Send.','success')}
-    else{msgBox.innerHTML=msg('PDF created. Popup was blocked. Open the saved WhatsApp chat using the link below, then attach the downloaded PDF and tap Send.','success')+'<p><a class="btn gold" target="_blank" rel="noopener" href="'+chatUrl+'">Open WhatsApp chat — '+esc(recipient.recipient_name)+'</a></p>'}
+    if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){
+     try{
+      await navigator.share({files:[file],title:'TYAARA Financial Report',text:'TYAARA financial report for '+recipient.recipient_name+' ('+recipient.phone_number+'). Period: '+from+' to '+to+'.'});
+      msgBox.innerHTML=msg('The PDF file was shared. Choose WhatsApp, select '+esc(recipient.recipient_name)+', then tap Send.','success');
+     }catch(shareError){
+      if(shareError.name==='AbortError'){msgBox.innerHTML=msg('Sharing cancelled. The PDF was not sent. Tap Create PDF & Open WhatsApp to try again.');}
+      else{const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);msgBox.innerHTML=msg('Your device could not open the file share sheet. The PDF was downloaded; open it from Files and share it to WhatsApp.','success');}
+     }
+    }else{
+     const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);
+     msgBox.innerHTML=msg('This browser does not support sharing PDF files directly. The PDF was downloaded; open it from Files and share it to WhatsApp.','success');
+    }
     return;
    }
    if(mode==='share'&&navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){
