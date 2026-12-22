@@ -94,7 +94,7 @@ function render(){ $('#app').innerHTML=shell();document.querySelectorAll('[data-
 function notificationButton(){
  if(!isAdmin())return '';
  const count=rows.transactions.filter(t=>t.status==='pending').length;
- return '<button type="button" class="notification-btn" id="approvalNotifications" aria-label="Pending approvals" title="Pending approvals">♧<span class="notification-count" id="approvalNotificationCount" '+(count?'':'hidden')+'>'+(count>99?'99+':count)+'</span></button>';
+ return '<button type="button" class="notification-btn '+(count?'has-pending':'all-clear')+'" id="approvalNotifications" aria-label="'+(count?count+' pending approvals':'All approvals complete')+'" title="'+(count?count+' pending approvals':'All approvals complete')+'"><svg class="notification-bell" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg><span class="notification-count" id="approvalNotificationCount" '+(count?'':'hidden')+'>'+(count>99?'99+':count)+'</span></button>';
 }
 async function refreshNotificationRows(){
  if(!user||!orgId||!isAdmin())return;
@@ -104,7 +104,7 @@ async function refreshNotificationRows(){
  rows.transactions=data||[];
  const count=rows.transactions.filter(t=>t.status==='pending').length;
  const badge=$('#approvalNotificationCount');
- if(badge){badge.textContent=count>99?'99+':String(count);badge.hidden=count===0}
+ if(badge){badge.textContent=count>99?'99+':String(count);badge.hidden=count===0;const button=badge.closest('#approvalNotifications');if(button){button.classList.toggle('has-pending',count>0);button.classList.toggle('all-clear',count===0);button.setAttribute('aria-label',count?count+' pending approvals':'All approvals complete');button.title=count?count+' pending approvals':'All approvals complete'}}
  if(page==='Dashboard'||page==='Approvals')renderPage();
 }
 function startNotificationRefresh(){
