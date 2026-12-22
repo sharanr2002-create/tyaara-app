@@ -161,19 +161,19 @@ if(['Events','Vendors','Workers'].includes(page)){
  const key=page.toLowerCase(),allowed=can(key,'add'),editable=key==='events'?isAdmin():can(key,'edit'),deletable=key==='events'?isAdmin():(isAdmin()||perm(key)==='full'),data=rows[key];
  if(key==='workers'||key==='vendors'){
   const noun=key==='workers'?'Worker':'Vendor';
-  const cards=data.map(x=>'<article class="person-card"><div class="person-card-main"><div class="person-card-title">'+esc(x.name)+'</div><div class="person-card-phone">'+esc(x.phone||'No phone number')+'</div>'+(key==='vendors'?'<div class="person-card-amount"><span>Agreed amount</span><strong>'+money(x.agreed_amount)+'</strong></div>':'')+'</div><div class="person-card-actions">'+(editable?'<button class="btn soft" type="button" data-edit-master="'+esc(x.id)+'">Edit details</button>':'')+'</div></article>').join('');
-  const deleteZone=isAdmin()?'<section class="record-danger-zone"><h2>Danger zone — permanent deletion</h2><p>Records are listed separately here to prevent accidental deletion. Deleting a record cannot be undone.</p><div class="record-danger-list">'+data.map(x=>'<div class="record-danger-item"><span>'+esc(x.name)+'</span><button class="btn danger" type="button" data-delete-master="'+esc(x.id)+'">Delete record</button></div>').join('')+'</div></section>':'';
-  v.innerHTML='<div class="page-head"><h1>'+page+'</h1>'+(allowed?'<button class="btn gold" id="addMaster">+ Add '+noun.toLowerCase()+'</button>':'')+'</div><div id="formArea"></div><div class="person-list">'+(cards||'<div class="panel empty">No '+key+' added yet.</div>')+'</div>'+deleteZone;
+  const cards=data.map(x=>'<article class="person-card"><div class="person-card-heading"><div class="person-card-main"><div class="person-card-title">'+esc(x.name)+'</div><div class="person-card-phone">'+esc(x.phone||'No phone number')+'</div>'+(key==='vendors'?'<div class="person-card-amount"><span>Agreed amount</span><strong>'+money(x.agreed_amount)+'</strong></div>':'')+'</div>'+(isAdmin()?'<button class="btn account-settings-btn" type="button" aria-label="Account settings for '+esc(x.name)+'" data-account-settings="'+esc(x.id)+'">⚙ Account settings</button>':'')+'</div><div class="person-card-actions">'+(editable?'<button class="btn soft" type="button" data-edit-master="'+esc(x.id)+'">Edit details</button>':'')+'</div><div class="account-settings-panel" data-account-panel="'+esc(x.id)+'" hidden><div><strong>Account settings</strong><p>Manage this '+noun.toLowerCase()+' record.</p></div><button class="btn danger" type="button" data-delete-master="'+esc(x.id)+'">Delete account</button></div></article>').join('');
+  v.innerHTML='<div class="page-head"><h1>'+page+'</h1>'+(allowed?'<button class="btn gold" id="addMaster">+ Add '+noun.toLowerCase()+'</button>':'')+'</div><div id="formArea"></div><div class="person-list">'+(cards||'<div class="panel empty">No '+key+' added yet.</div>')+'</div>';
   $('#addMaster')?.addEventListener('click',()=>masterForm(key));
   v.querySelectorAll('[data-edit-master]').forEach(b=>b.onclick=()=>masterForm(key,data.find(x=>x.id===b.dataset.editMaster)));
+  v.querySelectorAll('[data-account-settings]').forEach(b=>b.onclick=()=>{const panel=v.querySelector('[data-account-panel="'+b.dataset.accountSettings+'"]');if(panel)panel.hidden=!panel.hidden;});
   v.querySelectorAll('[data-delete-master]').forEach(b=>b.onclick=async()=>{
    const record=data.find(x=>x.id===b.dataset.deleteMaster);if(!record)return;
    if(!isAdmin()){alert('Only admins can delete records.');return}
-   if(!confirm('You are about to permanently delete '+record.name+'. Continue?'))return;
-   const typed=prompt('For safety, type the exact record name to confirm deletion:\n'+record.name);
-   if(typed!==record.name){alert('Name did not match. Nothing was deleted.');return}
-   b.disabled=true;const {error}=await db.from(key).delete().eq('id',record.id).eq('org_id',orgId);
-   if(error){alert('Delete failed: '+error.message);b.disabled=false;return}await loadAll();render();
+   if(!confirm('Are you sure you want to permanently delete the '+noun.toLowerCase()+' account "'+record.name+'"? This action cannot be undone.'))return;
+   b.disabled=true;b.textContent='Deleting…';
+   const {error}=await db.from(key).delete().eq('id',record.id).eq('org_id',orgId);
+   if(error){alert('Delete failed: '+error.message);b.disabled=false;b.textContent='Delete account';return}
+   await loadAll();render();
   });return;
  }
  const heads=['Event','Date','Description'];if(isAdmin())heads.push('Action');
