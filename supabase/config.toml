@@ -3,3 +3,6 @@ verify_jwt = false
 
 [functions.create-tyaara-user]
 verify_jwt = true
+
+[functions.send-whatsapp-pdf]
+verify_jwt = true
