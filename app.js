@@ -201,7 +201,7 @@ async function whatsappReportsPage(v){
  const recipients=data||[];
  v.innerHTML=`<div class="page-head"><h1>WhatsApp reports</h1><button class="btn gold" id="addWaRecipient">+ Add recipient</button></div>
  <div class="notice"><b>WhatsApp delivery:</b> Manual PDF sharing remains available. The separate Business API button sends the actual PDF document from TYAARA after your confirmation. It requires Meta Cloud API credentials, recipient opt-in, and (for business-initiated conversations outside the 24-hour service window) an approved document template.</div>
- <div id="waForm"></div><div class="panel"><h2>Recipients</h2>${error?msg(error.message):''}
+ <div id="waForm"></div><div id="waApiMsg"></div><div class="panel"><h2>Recipients</h2>${error?msg(error.message):''}
  ${recipients.length?recipients.map(r=>`<div class="panel wa-recipient-card"><div class="wa-recipient-head"><div><b>${esc(r.recipient_name)}</b><div class="muted">${esc(r.phone_number)} · ${esc(r.report_frequency)} · ${esc(r.send_time||'20:00')}</div></div><div class="wa-recipient-tools"><span class="tag ${r.is_enabled?'approved':'pending'}">${r.is_enabled?'Enabled':'Disabled'}</span></div></div>
  <div class="actions wa-recipient-actions"><button class="btn gold" data-wa-api="${r.id}" ${r.whatsapp_opt_in?'':'disabled'}>Send PDF via WhatsApp Business API</button><button class="btn soft" data-wa-pdf="${r.id}">Share PDF manually</button><button class="btn soft" data-wa-send="${r.id}">Prepare text report</button><span class="wa-edit-delete"><button class="btn soft" data-wa-edit="${r.id}">Edit</button><button class="btn danger" data-wa-delete="${r.id}">Delete</button></span></div></div>`).join(''):'<div class="empty">No WhatsApp recipients added yet.</div>'}</div>
  <div class="panel"><h2>Reminder settings — manual send only</h2><p class="muted">The time and frequency are saved as preferences only. They do not trigger a WhatsApp message, notification, or background task. Open TYAARA, prepare the PDF, then tap the saved recipient's Share PDF button and choose WhatsApp. Confirm sending manually.</p></div>`;
@@ -278,7 +278,7 @@ async function sharePreparedWhatsAppPdf(recipient){
 async function generateFinancialPDF(mode='share',recipient=null,chatWindow=null){
  const todayLocal=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
  const from=$('#pdfFrom')?.value||(new Date(new Date().getFullYear(),new Date().getMonth(),1).toISOString().slice(0,10)),to=$('#pdfTo')?.value||todayLocal;
- const msgBox=$('#pdfMsg')||document.createElement('div'),button=$('#makePdf');
+ const msgBox=$('#pdfMsg')||$('#waApiMsg')||document.createElement('div'),button=$('#makePdf');
  if(!from||!to||from>to){msgBox.innerHTML=msg('Choose a valid date range.');return}
  if(button){button.disabled=true;button.textContent='Preparing PDF…'}msgBox.innerHTML='';
  try{
