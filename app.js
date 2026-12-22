@@ -447,7 +447,8 @@ async function employeePage(v){
  const result=await db.from('org_memberships').select('id,user_id,username,display_name,role,active,permissions,created_at').eq('org_id',orgId).order('created_at');
  const data=result.data||[],error=result.error;
  const items=[['transactions','Transactions'],['events','Events'],['vendors','Vendors'],['workers','Workers'],['reports','Reports']];
- let html='<div class="page-head"><h1>Accounts &amp; permissions</h1></div>';
+ let html='<div class="page-head"><h1>Accounts &amp; permissions</h1><button class="btn soft" id="openAccountSettings">⚙ Account settings</button></div>';
+ html+='<div class="panel account-settings-panel" id="accountSettingsPanel" hidden><h2>Account settings</h2><div class="field"><label>Select account</label><select id="settingsMemberSelect"><option value="">Choose an account</option>'+data.map(m=>'<option value="'+m.id+'">'+esc(m.display_name)+' — '+esc(m.username||'No User ID')+'</option>').join('')+'</select></div><div id="selectedAccountSettings" class="muted">Choose an account to manage its login credentials.</div></div>';
  html+='<div class="notice">Create User IDs and passwords for your team. Admin accounts receive full access. Other accounts receive only the modules and permissions selected below.</div>';
  html+='<div class="panel"><h2>Create account</h2><form id="empAdd"><div class="form-grid">';
  html+='<div class="field"><label>Account type</label><select name="account_type" id="newAccountType"><option value="employee">Employee</option><option value="worker">Worker</option><option value="vendor">Vendor</option><option value="admin">Admin — full access</option></select></div>';
@@ -473,7 +474,7 @@ async function employeePage(v){
    }
    html+='</div>';
   }
-  html+='<div class="account-settings-row"><button class="btn soft" type="button" data-account-settings-open="'+m.id+'">⚙ Account settings</button></div><div class="account-settings-panel" data-account-settings-panel="'+m.id+'" hidden><div class="account-credential-row"><span class="muted">Current User ID</span><strong>'+esc(m.username||"Not set")+'</strong></div><div class="field"><label>New User ID</label><input data-new-login-id="'+m.id+'" value="'+esc(m.username||"")+'" autocomplete="off"></div><div class="field"><label>New password</label><div class="password-reveal-row"><input data-new-login-password="'+m.id+'" type="password" minlength="8" placeholder="Enter new password"><button class="btn soft" type="button" data-show-login-password="'+m.id+'">Show</button></div><small class="muted">Existing passwords cannot be retrieved. Enter a new password to replace the current one.</small></div><button class="btn gold" type="button" data-reset-login="'+m.id+'">Save new User ID &amp; Password</button></div>';
+
   if(m.role!=='admin')html+='<div class="actions" style="margin-top:12px"><button class="btn soft" data-active="'+m.id+'" data-value="'+(!m.active)+'">'+(m.active?'Deactivate':'Activate')+'</button></div>';
   html+='</div>';
  }
@@ -514,9 +515,13 @@ async function employeePage(v){
   const {error:updateError}=await db.from('org_memberships').update({permissions}).eq('id',member.id);
   if(updateError)alert(updateError.message);else member.permissions=permissions;
  });
- v.querySelectorAll('[data-account-settings-open]').forEach(button=>button.onclick=()=>{const panel=v.querySelector('[data-account-settings-panel="'+button.dataset.accountSettingsOpen+'"]');if(panel)panel.hidden=!panel.hidden});
- v.querySelectorAll('[data-show-login-password]').forEach(button=>button.onclick=()=>{const input=v.querySelector('[data-new-login-password="'+button.dataset.showLoginPassword+'"]');if(input){input.type=input.type==='password'?'text':'password';button.textContent=input.type==='password'?'Show':'Hide'}});
- v.querySelectorAll('[data-reset-login]').forEach(button=>button.onclick=()=>{const member=data.find(m=>m.id===button.dataset.resetLogin);const username=v.querySelector('[data-new-login-id="'+button.dataset.resetLogin+'"]')?.value||'';const password=v.querySelector('[data-new-login-password="'+button.dataset.resetLogin+'"]')?.value||'';resetMemberCredentials(member,v,username,password)});
+ const settingsPanel=$('#accountSettingsPanel'),settingsSelect=$('#settingsMemberSelect'),settingsContent=$('#selectedAccountSettings');
+ $('#openAccountSettings').onclick=()=>{settingsPanel.hidden=!settingsPanel.hidden};
+ settingsSelect.onchange=()=>{const member=data.find(m=>m.id===settingsSelect.value);if(!member){settingsContent.textContent='Choose an account to manage its login credentials.';return}
+ settingsContent.innerHTML='<div class="account-credential-row"><span class="muted">Current User ID</span><strong>'+esc(member.username||'Not set')+'</strong></div><div class="field"><label>New User ID</label><input id="settingsNewLoginId" value="'+esc(member.username||'')+'" autocomplete="off"></div><div class="field"><label>New password</label><div class="password-reveal-row"><input id="settingsNewLoginPassword" type="password" minlength="8" placeholder="Enter new password"><button class="btn soft" type="button" id="settingsShowPassword">Show</button></div><small class="muted">The existing password cannot be displayed. Enter a new password to replace it.</small></div><button class="btn gold" type="button" id="settingsSaveCredentials">Save new User ID &amp; Password</button>';
+ $('#settingsShowPassword').onclick=()=>{const input=$('#settingsNewLoginPassword');input.type=input.type==='password'?'text':'password';$('#settingsShowPassword').textContent=input.type==='password'?'Show':'Hide'};
+ $('#settingsSaveCredentials').onclick=()=>resetMemberCredentials(member,v,$('#settingsNewLoginId').value,$('#settingsNewLoginPassword').value);
+ };
  v.querySelectorAll('[data-active]').forEach(button=>button.onclick=async()=>{
   const {error:updateError}=await db.from('org_memberships').update({active:button.dataset.value==='true'}).eq('id',button.dataset.active);
   if(updateError)alert(updateError.message);else await employeePage(v);
