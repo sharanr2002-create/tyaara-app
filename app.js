@@ -430,18 +430,18 @@ function transactionEditForm(record){
  }
 }
 async function decide(id,status){if(!confirm(`${status==='approved'?'Approve':'Reject'} this transaction?`))return;const patch=status==='approved'?{status,approved_by:user.id,approved_at:new Date().toISOString()}:{status,rejected_by:user.id,rejected_at:new Date().toISOString()};const {error}=await db.from('transactions').update(patch).eq('id',id).eq('status','pending');if(error){alert(error.message);return}await loadAll();render()}
-async function resetMemberCredentials(member,v){
+async function resetMemberCredentials(member,v,username,password){
  if(!isAdmin()||!member)return;
- const username=prompt('Enter the NEW User ID for '+member.display_name+':',member.username||'');if(username===null)return;
- const cleanUsername=username.trim().toUpperCase();if(!/^[A-Z0-9_-]{3,40}$/.test(cleanUsername)){alert('User ID must be 3–40 characters using letters, numbers, underscore or hyphen.');return}
- const password=prompt('Enter the NEW password (minimum 8 characters):');if(password===null)return;if(password.length<8){alert('Password must be at least 8 characters.');return}
+ const cleanUsername=String(username||'').trim().toUpperCase();
+ if(!/^[A-Z0-9_-]{3,40}$/.test(cleanUsername)){alert('User ID must be 3–40 characters using letters, numbers, underscore or hyphen.');return}
+ if(typeof password!=='string'||password.length<8){alert('Enter a new password with at least 8 characters.');return}
  const adminUsername=prompt('Confirm with your admin User ID:');if(adminUsername===null)return;
- const adminPassword=prompt('Enter your admin password to authorize this reset:');if(adminPassword===null)return;
+ const adminPassword=prompt('Enter your admin password to authorize this change:');if(adminPassword===null)return;
  const sessionResult=await db.auth.getSession(),session=sessionResult.data?.session;if(!session?.access_token){alert('Your admin session expired. Sign in again.');return}
  const response=await fetch(SUPABASE_URL+'/functions/v1/admin-reset-tyaara-user',{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json','apikey':SUPABASE_PUBLISHABLE_KEY,'Authorization':'Bearer '+session.access_token},body:JSON.stringify({org_id:orgId,member_id:member.id,new_username:cleanUsername,new_password:password,admin_username:String(adminUsername).trim().toUpperCase(),admin_password:adminPassword})});
  let result={};try{result=await response.json()}catch{}
  if(!response.ok||!result.success){alert(result.error||'Could not reset account credentials.');return}
- alert('User ID and password updated successfully. Share the new credentials securely.');await employeePage(v);
+ alert('User ID and password updated successfully.');await employeePage(v);
 }
 async function employeePage(v){
  const result=await db.from('org_memberships').select('id,user_id,username,display_name,role,active,permissions,created_at').eq('org_id',orgId).order('created_at');
@@ -473,7 +473,7 @@ async function employeePage(v){
    }
    html+='</div>';
   }
-  html+='<div class="account-settings-row"><button class="btn soft" type="button" data-account-settings-open="'+m.id+'">⚙ Account settings</button></div><div class="account-settings-panel" data-account-settings-panel="'+m.id+'" hidden><div class="account-credential-row"><span class="muted">Current User ID</span><strong>'+esc(m.username||"Not set")+'</strong></div><div class="account-credential-row"><span class="muted">Current password</span><strong>••••••••</strong><small class="muted">For security, existing passwords cannot be viewed. Use Reset User ID &amp; Password to set a new one.</small></div><button class="btn gold" type="button" data-reset-login="'+m.id+'">Reset User ID &amp; Password</button></div>';
+  html+='<div class="account-settings-row"><button class="btn soft" type="button" data-account-settings-open="'+m.id+'">⚙ Account settings</button></div><div class="account-settings-panel" data-account-settings-panel="'+m.id+'" hidden><div class="account-credential-row"><span class="muted">Current User ID</span><strong>'+esc(m.username||"Not set")+'</strong></div><div class="field"><label>New User ID</label><input data-new-login-id="'+m.id+'" value="'+esc(m.username||"")+'" autocomplete="off"></div><div class="field"><label>New password</label><div class="password-reveal-row"><input data-new-login-password="'+m.id+'" type="password" minlength="8" placeholder="Enter new password"><button class="btn soft" type="button" data-show-login-password="'+m.id+'">Show</button></div><small class="muted">Existing passwords cannot be retrieved. Enter a new password to replace the current one.</small></div><button class="btn gold" type="button" data-reset-login="'+m.id+'">Save new User ID &amp; Password</button></div>';
   if(m.role!=='admin')html+='<div class="actions" style="margin-top:12px"><button class="btn soft" data-active="'+m.id+'" data-value="'+(!m.active)+'">'+(m.active?'Deactivate':'Activate')+'</button></div>';
   html+='</div>';
  }
@@ -515,7 +515,8 @@ async function employeePage(v){
   if(updateError)alert(updateError.message);else member.permissions=permissions;
  });
  v.querySelectorAll('[data-account-settings-open]').forEach(button=>button.onclick=()=>{const panel=v.querySelector('[data-account-settings-panel="'+button.dataset.accountSettingsOpen+'"]');if(panel)panel.hidden=!panel.hidden});
- v.querySelectorAll('[data-reset-login]').forEach(button=>button.onclick=()=>resetMemberCredentials(data.find(m=>m.id===button.dataset.resetLogin),v));
+ v.querySelectorAll('[data-show-login-password]').forEach(button=>button.onclick=()=>{const input=v.querySelector('[data-new-login-password="'+button.dataset.showLoginPassword+'"]');if(input){input.type=input.type==='password'?'text':'password';button.textContent=input.type==='password'?'Show':'Hide'}});
+ v.querySelectorAll('[data-reset-login]').forEach(button=>button.onclick=()=>{const member=data.find(m=>m.id===button.dataset.resetLogin);const username=v.querySelector('[data-new-login-id="'+button.dataset.resetLogin+'"]')?.value||'';const password=v.querySelector('[data-new-login-password="'+button.dataset.resetLogin+'"]')?.value||'';resetMemberCredentials(member,v,username,password)});
  v.querySelectorAll('[data-active]').forEach(button=>button.onclick=async()=>{
   const {error:updateError}=await db.from('org_memberships').update({active:button.dataset.value==='true'}).eq('id',button.dataset.active);
   if(updateError)alert(updateError.message);else await employeePage(v);
