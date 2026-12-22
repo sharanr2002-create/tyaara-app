@@ -108,6 +108,33 @@ Deno.serve(async (req) => {
 
     if (body?.mode === "verify") return json({ success: true, verified: true });
 
+    if (body?.mode === "delete") {
+      const transactionId = String(body?.transaction_id || "");
+      if (!transactionId) return json({ error: "Transaction ID is required." }, 400);
+      const trustedOrgId = callerMembership.org_id;
+      const { data: existing, error: lookupError } = await admin.from("transactions")
+        .select("*").eq("id", transactionId).eq("org_id", trustedOrgId).maybeSingle();
+      if (lookupError) return json({ error: "Could not load transaction for removal." }, 500);
+      if (!existing) return json({ error: "Transaction not found." }, 404);
+      const { error: archiveError } = await admin.from("transaction_deletion_history").insert({
+        org_id: trustedOrgId,
+        original_transaction_id: existing.id,
+        transaction_snapshot: existing,
+        removed_by: callerId
+      });
+      if (archiveError) {
+        console.error("Transaction archive failed", archiveError.message);
+        return json({ error: "Transaction was not removed because its history could not be saved: " + archiveError.message }, 500);
+      }
+      const { error: deleteError } = await admin.from("transactions").delete()
+        .eq("id", transactionId).eq("org_id", trustedOrgId);
+      if (deleteError) {
+        console.error("Transaction delete failed", deleteError.message);
+        return json({ error: "History was saved, but the active transaction could not be removed: " + deleteError.message }, 500);
+      }
+      return json({ success: true, transaction_id: transactionId, archived: true });
+    }
+
     if (body?.mode !== "update") return json({ error: "Unsupported transaction edit action." }, 400);
     const transactionId = String(body?.transaction_id || "");
     const input = body?.transaction || {};
