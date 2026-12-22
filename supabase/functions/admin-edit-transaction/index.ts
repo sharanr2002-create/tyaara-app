@@ -34,28 +34,28 @@ Deno.serve(async (req) => {
     const accessToken = authorization.replace(/^Bearer\s+/i, "");
     if (!accessToken) return json({ error: "Sign in to TYAARA first." }, 401);
 
-    // Validate the explicit browser JWT with the public Auth client.
-    const sessionClient = createClient(url, authKey, {
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
-    const { data: authData, error: authError } = await sessionClient.auth.getUser(accessToken);
-    const caller = authData?.user;
-    if (authError || !caller) {
-      console.error("admin-edit-transaction: bearer token validation failed", {
-        message: authError?.message ?? "No authenticated user returned",
-        status: authError?.status ?? null,
-        code: authError?.code ?? null,
-        tokenPresent: Boolean(accessToken),
-        tokenLength: accessToken.length,
-      });
-      return json({
-        error: "TYAARA could not validate your current login session.",
-        diagnostic: {
-          message: authError?.message ?? "No authenticated user returned",
-          status: authError?.status ?? null,
-          code: authError?.code ?? null,
-        },
-      }, 401);
+    // Supabase Edge Gateway has already verified this JWT because
+    // verify_jwt=true for this function. Read the verified subject claim
+    // locally instead of calling GoTrue getUser(), which can report
+    // "Auth session missing" in stateless Edge Function clients.
+    function jwtSubject(token: string): string | null {
+      try {
+        const parts = token.split(".");
+        if (parts.length !== 3) return null;
+        const normalized = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+        const padded = normalized + "=".repeat((4 - normalized.length % 4) % 4);
+        const claims = JSON.parse(atob(padded));
+        if (typeof claims.sub !== "string" || !claims.sub) return null;
+        if (claims.role !== "authenticated") return null;
+        if (typeof claims.exp === "number" && claims.exp * 1000 <= Date.now()) return null;
+        return claims.sub;
+      } catch {
+        return null;
+      }
+    }
+    const callerId = jwtSubject(accessToken);
+    if (!callerId) {
+      return json({ error: "Your TYAARA login token is missing, invalid or expired. Sign out and sign in again." }, 401);
     }
 
     const admin = createClient(url, serviceKey, {
@@ -73,7 +73,7 @@ Deno.serve(async (req) => {
     // Require the active browser session to belong to an admin in this organization.
     const { data: callerMembership, error: callerMembershipError } = await admin
       .from("org_memberships").select("user_id,org_id,role,active")
-      .eq("user_id", caller.id).eq("org_id", orgId).eq("active", true).maybeSingle();
+      .eq("user_id", callerId).eq("org_id", orgId).eq("active", true).maybeSingle();
     if (callerMembershipError || !callerMembership || callerMembership.role !== "admin") {
       return json({ error: "Only a currently signed-in organization admin can edit transactions." }, 403);
     }
