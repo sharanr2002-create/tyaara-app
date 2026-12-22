@@ -124,6 +124,21 @@ function transactionForm(){
  };
 }
 function masterForm(key,record=null){const labels={events:['Event name','Event date','Description'],vendors:['Vendor name','Phone','Agreed amount'],workers:['Worker name','Phone','Wage amount']};const f=$('#formArea'),editing=!!record;const amountName=key==='vendors'?'agreed_amount':'wage_amount';f.innerHTML=`<div class="panel"><h2>${editing?'Edit':'Add'} ${key.slice(0,-1)}</h2><form id="masterForm"><div class="form-grid"><div class="field"><label>${labels[key][0]}</label><input name="name" required value="${esc(record?.name||'')}"></div><div class="field"><label>${labels[key][1]}</label><input name="${key==='events'?'event_date':'phone'}" ${key==='events'?'type="date"':'type="tel"'} value="${esc(key==='events'?(record?.event_date||''):(record?.phone||''))}"></div><div class="field wide"><label>${labels[key][2]}</label><input name="${key==='events'?'description':amountName}" ${key==='events'?'':'type="number" min="0" step="0.01"'} value="${esc(key==='events'?(record?.description||''):(record?.[amountName]??''))}"></div></div><div class="actions"><button class="btn gold">${editing?'Save changes':'Save'}</button><button class="btn soft" type="button" id="cancelMaster">Cancel</button></div><div id="masterMsg"></div></form></div>`;$('#cancelMaster').onclick=()=>f.innerHTML='';$('#masterForm').onsubmit=async e=>{e.preventDefault();const fd=new FormData(e.target),payload={name:String(fd.get('name')).trim()};if(key==='events'){payload.event_date=fd.get('event_date')||null;payload.description=fd.get('description')}else{payload.phone=fd.get('phone');payload[amountName]=Number(fd.get(amountName)||0)}const button=e.target.querySelector('button[type="submit"],button:not([type])');button.disabled=true;const query=editing?db.from(key).update(payload).eq('id',record.id).eq('org_id',orgId):db.from(key).insert({...payload,org_id:orgId,created_by:user.id});const {error}=await query;if(error){$('#masterMsg').innerHTML=msg(error.message);button.disabled=false;return}await loadAll();render()}}
+async function invokeAdminEdit(body){
+ let sessionResult=await db.auth.getSession();
+ let session=sessionResult.data?.session||null;
+ const expiresSoon=!session?.access_token||!session.expires_at||session.expires_at*1000<Date.now()+60000;
+ if(expiresSoon){
+  const refreshed=await db.auth.refreshSession();
+  if(refreshed.error||!refreshed.data?.session)throw new Error("Your TYAARA login session needs renewal. Please sign out and sign in again.");
+  session=refreshed.data.session;
+ }
+ if(!session?.access_token)throw new Error("No active TYAARA login session. Please sign in again.");
+ return await db.functions.invoke('admin-edit-transaction',{
+  body,
+  headers:{Authorization:'Bearer '+session.access_token}
+ });
+}
 function transactionEditForm(record){
  if(!isAdmin()){alert('Only TYAARA admins can edit transactions.');return}
  const area=$('#formArea');if(!area)return;
@@ -137,7 +152,7 @@ function transactionEditForm(record){
   button.disabled=true;button.textContent='Verifying…';
   let verifyResult;
   try {
-   verifyResult=await db.functions.invoke('admin-edit-transaction',{body:{mode:'verify',org_id:orgId,username,password}});
+   verifyResult=await invokeAdminEdit({mode:'verify',org_id:orgId,username,password});
   } catch(invokeError) {
    verifyResult={error:invokeError};
   }
@@ -172,7 +187,7 @@ function transactionEditForm(record){
    const transaction={transaction_date:fd.get('transaction_date'),transaction_type:fd.get('transaction_type'),payee:String(fd.get('payee')||'').trim(),category:String(fd.get('category')||'').trim(),amount:Number(fd.get('amount')),payment_mode:fd.get('payment_mode'),event_id:fd.get('event_id')||null,description:fd.get('description')};
    button.disabled=true;button.textContent='Saving…';
    let result;
-   try{result=await db.functions.invoke('admin-edit-transaction',{body:{mode:'update',org_id:orgId,transaction_id:record.id,username:verifiedCredentials.username,password:verifiedCredentials.password,transaction}})}catch(invokeError){result={error:invokeError}}
+   try{result=await invokeAdminEdit({mode:'update',org_id:orgId,transaction_id:record.id,username:verifiedCredentials.username,password:verifiedCredentials.password,transaction})}catch(invokeError){result={error:invokeError}}
    const {data,error}=result||{};
    let serverMessage=data?.error||'';
    if(error?.context&&typeof error.context.json==='function'){try{const body=await error.context.clone().json();serverMessage=body?.error||body?.message||serverMessage}catch{try{serverMessage=await error.context.clone().text()||serverMessage}catch{}}}
