@@ -18,3 +18,29 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}.boot{padding:40
 /* Keep WhatsApp recipient edit and delete controls together. */
 .wa-edit-delete{display:inline-flex;align-items:center;gap:8px;flex-wrap:nowrap}.wa-recipient-actions{align-items:center;gap:8px}.wa-recipient-tools{display:flex;align-items:center;gap:8px}
 @media(max-width:600px){.wa-recipient-actions{display:flex;flex-wrap:wrap}.wa-edit-delete{margin-left:0}}
+
+
+/* Transaction editor: prevent iOS date/select intrinsic sizing from overlapping columns. */
+.transaction-editor{width:100%;max-width:100%;overflow:visible;padding:clamp(16px,3vw,26px);margin:14px 0 20px;border-radius:18px;box-shadow:0 8px 26px #172b420b}
+.transaction-editor-heading{margin-bottom:12px}
+.transaction-editor-heading h2{font-size:20px;letter-spacing:-.25px}
+.transaction-editor>.muted{font-size:14px;line-height:1.55;margin:8px 0 22px;max-width:70ch}
+.transaction-editor .transaction-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 18px;align-items:start;width:100%;min-width:0}
+.transaction-editor .transaction-form-grid>.field{width:100%;min-width:0;margin:0}
+.transaction-editor .transaction-form-grid .field label{font-size:13px;font-weight:700;color:#536174}
+.transaction-editor .transaction-form-grid .field input,.transaction-editor .transaction-form-grid .field select,.transaction-editor .transaction-form-grid .field textarea{display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box;min-height:46px;padding:11px 13px;border:1px solid #dce3ec;border-radius:12px;background:#fff;font-size:15px;line-height:1.35;box-shadow:0 1px 2px #12243a08}
+.transaction-editor .transaction-form-grid .field input:focus,.transaction-editor .transaction-form-grid .field select:focus,.transaction-editor .transaction-form-grid .field textarea:focus{outline:0;border-color:#b99a55;box-shadow:0 0 0 3px #c6a45d24}
+.transaction-editor .transaction-form-grid .field input[type="date"]{-webkit-appearance:none;appearance:none;inline-size:100%;max-inline-size:100%;min-inline-size:0}
+.transaction-editor .transaction-form-grid .field textarea{min-height:84px;resize:vertical}
+.transaction-editor .transaction-form-grid .wide{grid-column:1/-1}
+.transaction-editor #txnEditForm>.actions{gap:10px;margin-top:18px}
+.transaction-editor #txnEditForm>.actions .btn{min-height:44px;padding:11px 18px;border-radius:12px}
+.transaction-editor .tag.approved{padding:7px 11px;font-weight:650}
+@media(max-width:760px){
+ .transaction-editor{padding:17px 15px;margin-top:12px}
+ .transaction-editor .transaction-form-grid{grid-template-columns:minmax(0,1fr);gap:13px}
+ .transaction-editor .transaction-form-grid .wide{grid-column:1}
+ .transaction-editor .transaction-form-grid .field input,.transaction-editor .transaction-form-grid .field select,.transaction-editor .transaction-form-grid .field textarea{width:100%;min-width:0;max-width:100%;font-size:16px}
+ .transaction-editor #txnEditForm>.actions{display:flex;flex-wrap:wrap}
+}
+@media(max-width:380px){.transaction-editor{padding:15px 12px}.transaction-editor-heading h2{font-size:18px}.transaction-editor #txnEditForm>.actions .btn{flex:1}}
