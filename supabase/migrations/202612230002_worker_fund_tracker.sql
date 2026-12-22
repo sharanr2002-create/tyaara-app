@@ -64,6 +64,29 @@ using (exists (
 
 grant select, insert, update, delete on public.worker_fund_allocations to authenticated;
 
+create or replace function public.tyaara_validate_worker_fund_org()
+returns trigger
+language plpgsql
+security invoker
+set search_path = public
+as $
+begin
+  if not exists (
+    select 1 from public.workers w
+    where w.id = new.worker_id and w.org_id = new.org_id
+  ) then
+    raise exception 'Selected worker does not belong to this organization.';
+  end if;
+  new.updated_at = now();
+  return new;
+end;
+$;
+
+drop trigger if exists tyaara_validate_worker_fund_org on public.worker_fund_allocations;
+create trigger tyaara_validate_worker_fund_org
+before insert or update of worker_id, org_id, allocated_amount on public.worker_fund_allocations
+for each row execute function public.tyaara_validate_worker_fund_org();
+
 create or replace function public.tyaara_validate_transaction_worker_org()
 returns trigger
 language plpgsql
