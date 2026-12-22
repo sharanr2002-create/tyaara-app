@@ -155,7 +155,7 @@ function transactionEditForm(record){
  };
  function showEditor(){
   const eventOptions='<option value="">No event selected</option>'+rows.events.map(e=>'<option value="'+esc(e.id)+'" '+(e.id===record.event_id?'selected':'')+'>'+esc(e.name)+'</option>').join('');
-  area.innerHTML=`<div class="panel"><div class="actions" style="justify-content:space-between"><h2>Edit transaction</h2><span class="tag approved">Admin verified</span></div><p class="muted">Editing the existing transaction. Its approval status and receipt attachments will remain unchanged.</p><form id="txnEditForm"><div class="form-grid">
+  area.innerHTML=`<div class="panel transaction-editor"><div class="actions transaction-editor-heading" style="justify-content:space-between"><h2>Edit transaction</h2><span class="tag approved">Admin verified</span></div><p class="muted">Editing the existing transaction. Its approval status and receipt attachments will remain unchanged.</p><form id="txnEditForm"><div class="form-grid transaction-form-grid">
   <div class="field"><label>Date</label><input name="transaction_date" type="date" value="${esc(record.transaction_date||'')}" required></div>
   <div class="field"><label>Type</label><select name="transaction_type"><option ${record.transaction_type==='Expense'?'selected':''}>Expense</option><option ${record.transaction_type==='Income'?'selected':''}>Income</option></select></div>
   <div class="field"><label>Payee</label><input name="payee" value="${esc(record.payee||'')}" required></div>
