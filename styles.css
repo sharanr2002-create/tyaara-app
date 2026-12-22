@@ -14,3 +14,7 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}.boot{padding:40
 
 /* Worker and vendor responsive record cards */
 .person-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;width:100%;min-width:0;margin-top:14px}.person-card{min-width:0;background:#fff;border:1px solid var(--line);border-radius:15px;padding:16px;box-shadow:0 3px 12px #12243a08}.person-card-title{font-size:16px;font-weight:750;color:var(--navy);overflow-wrap:anywhere}.person-card-phone{font-size:12px;color:var(--muted);margin-top:5px;overflow-wrap:anywhere}.person-card-amount{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 0;margin-top:10px;border-top:1px solid var(--line)}.person-card-amount span{font-size:12px;color:var(--muted)}.person-card-amount strong{font-size:16px;color:var(--ink)}.person-card-actions{display:flex;gap:8px;flex-wrap:wrap}.person-card-actions .btn{flex:1;min-width:95px}.person-list .empty{grid-column:1/-1;background:#fff;border:1px solid var(--line);border-radius:14px}@media(max-width:600px){.person-list{grid-template-columns:1fr;gap:10px}.person-card{padding:14px}.person-card-actions .btn{min-height:40px}}
+
+/* Keep WhatsApp recipient edit and delete controls together. */
+.wa-edit-delete{display:inline-flex;align-items:center;gap:8px;flex-wrap:nowrap}.wa-recipient-actions{align-items:center;gap:8px}.wa-recipient-tools{display:flex;align-items:center;gap:8px}
+@media(max-width:600px){.wa-recipient-actions{display:flex;flex-wrap:wrap}.wa-edit-delete{margin-left:0}}
