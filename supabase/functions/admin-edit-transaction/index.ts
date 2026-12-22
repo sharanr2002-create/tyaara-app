@@ -47,26 +47,39 @@ Deno.serve(async (req) => {
       return json({ error: "Enter the admin User ID and password." }, 400);
     }
 
-    // The caller must already be an active admin. Credentials cannot elevate employees,
-    // workers, or vendors, even if they know another administrator's password.
+    // Require the active browser session to belong to an admin in this organization.
     const { data: callerMembership, error: callerMembershipError } = await admin
-      .from("org_memberships").select("user_id,org_id,username,role,active")
+      .from("org_memberships").select("user_id,org_id,role,active")
       .eq("user_id", caller.id).eq("org_id", orgId).eq("active", true).maybeSingle();
     if (callerMembershipError || !callerMembership || callerMembership.role !== "admin") {
-      return json({ error: "Only the currently signed-in organization admin can edit transactions." }, 403);
-    }
-    if (String(callerMembership.username || "").toUpperCase() !== username) {
-      return json({ error: "The User ID must belong to the currently signed-in admin." }, 401);
+      return json({ error: "Only a currently signed-in organization admin can edit transactions." }, 403);
     }
 
-    const { data: authUser, error: userError } = await admin.auth.admin.getUserById(caller.id);
+    // Verify the entered credentials against an active admin account saved in TYAARA.
+    // This intentionally does not require that account to be the browser session user.
+    const { data: credentialAdmin, error: credentialLookupError } = await admin
+      .from("org_memberships")
+      .select("user_id,role,active")
+      .eq("org_id", orgId)
+      .eq("username", username)
+      .eq("active", true)
+      .maybeSingle();
+    if (credentialLookupError) {
+      console.error("Admin credential lookup failed", credentialLookupError.message);
+      return json({ error: "Could not verify the TYAARA admin User ID." }, 500);
+    }
+    if (!credentialAdmin || credentialAdmin.role !== "admin") {
+      return json({ error: "These credentials do not belong to an active TYAARA admin account." }, 401);
+    }
+
+    const { data: authUser, error: userError } = await admin.auth.admin.getUserById(credentialAdmin.user_id);
     const email = authUser?.user?.email;
-    if (userError || !email) return json({ error: "The admin login account could not be verified." }, 401);
+    if (userError || !email) return json({ error: "The saved TYAARA admin account could not be verified." }, 401);
 
     const authClient = createClient(url, authKey, { auth: { persistSession: false, autoRefreshToken: false } });
     const { data: signedIn, error: passwordError } = await authClient.auth.signInWithPassword({ email, password });
-    if (passwordError || signedIn.user?.id !== caller.id) {
-      return json({ error: "Admin User ID or password is incorrect." }, 401);
+    if (passwordError || signedIn.user?.id !== credentialAdmin.user_id) {
+      return json({ error: "The TYAARA admin User ID or password is incorrect." }, 401);
     }
     await authClient.auth.signOut();
 
