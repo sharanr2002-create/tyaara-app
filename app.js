@@ -136,7 +136,7 @@ $('#makePdf').onclick=()=>generateFinancialPDF('share');$('#sendPdfWhatsApp').on
 $('#waFromDashboard')?.addEventListener('click',()=>{page='WhatsApp Reports';render()});$('#goReports').onclick=()=>{page='Reports';render()};$('#dashAllTransactions').onclick=()=>{page='Transactions';render()};return}
 if(page==='Transactions'){
  const adminEdit=isAdmin();
- const headers=['Date','Type','Payee','Added by','Category','Amount','Mode','Event','Status'];if(adminEdit)headers.push('Action');
+ const headers=['Date','Type','Payee','Worker','Added by','Category','Amount','Mode','Event','Status','Worker fund'];if(adminEdit)headers.push('Action');
  const grouped={};
  rows.transactions.forEach(t=>{const key=String(t.transaction_date||'').slice(0,7)||'undated';(grouped[key]??=[]).push(t)});
  const monthKeys=Object.keys(grouped).sort((a,b)=>b.localeCompare(a));
@@ -147,7 +147,7 @@ if(page==='Transactions'){
   const expense=approved.filter(t=>String(t.transaction_type||'').toLowerCase()==='expense').reduce((sum,t)=>sum+(Number(t.amount)||0),0);
   const monthLabel=key==='undated'?'Date not set':new Date(Number(key.slice(0,4)),Number(key.slice(5,7))-1,1).toLocaleDateString('en-IN',{month:'long',year:'numeric'});
   const heading='<tr class="transaction-month-row"><td colspan="'+headers.length+'"><div class="transaction-month-heading"><strong>'+esc(monthLabel)+'</strong><span class="transaction-month-totals"><span class="month-income">Income: '+money(income)+'</span><span class="month-expense">Expenses: '+money(expense)+'</span></span></div></td></tr>';
-  const records=items.map(t=>{const creator=rows.memberships.find(m=>m.user_id===t.created_by);const addedBy=creator?.display_name||creator?.username||'Unknown user';return `<tr><td>${esc(t.transaction_date)}</td><td>${esc(t.transaction_type)}</td><td>${esc(t.payee)}</td><td>${esc(addedBy)}</td><td>${esc(t.category)}</td><td>${money(t.amount)}</td><td>${esc(t.payment_mode)}</td><td>${esc(rows.events.find(e=>e.id===t.event_id)?.name||'—')}</td><td><span class="tag ${t.status}">${t.status}</span></td>${adminEdit?`<td><button type="button" class="btn soft" data-edit-txn="${esc(t.id)}">Edit</button></td>`:''}</tr>`}).join('');
+  const records=items.map(t=>{const creator=rows.memberships.find(m=>m.user_id===t.created_by);const addedBy=creator?.display_name||creator?.username||'Unknown user';const worker=rows.workers.find(w=>w.id===t.worker_id);const fundImpact=t.worker_id&&String(t.transaction_type).toLowerCase()==='expense'?(t.status==='approved'?'Deducted '+money(t.amount):t.status==='pending'?'Pending approval':'Not deducted'):'—';return `<tr><td>${esc(t.transaction_date)}</td><td>${esc(t.transaction_type)}</td><td>${esc(t.payee)}</td><td>${esc(worker?.name||'—')}</td><td>${esc(addedBy)}</td><td>${esc(t.category)}</td><td>${money(t.amount)}</td><td>${esc(t.payment_mode)}</td><td>${esc(rows.events.find(e=>e.id===t.event_id)?.name||'—')}</td><td><span class="tag ${t.status}">${t.status}</span></td><td>${esc(fundImpact)}</td>${adminEdit?`<td><button type="button" class="btn soft" data-edit-txn="${esc(t.id)}">Edit</button></td>`:''}</tr>`}).join('');
   return heading+records;
  }).join('');
  v.innerHTML=`<div class="page-head"><h1>Transactions</h1>${can('transactions','add')?'<button class="btn gold" id="addTxn">+ Add transaction</button>':''}</div><div id="formArea"></div>${table(headers,body||'<tr><td colspan="'+headers.length+'">No transactions yet</td></tr>')}`;
