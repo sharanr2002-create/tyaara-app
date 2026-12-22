@@ -81,3 +81,5 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}.boot{padding:40
 .account-credential-row{display:flex;flex-direction:column;gap:4px;padding:10px 0;border-bottom:1px solid #e2e7ee;margin-bottom:8px}.account-credential-row strong{font-size:15px;letter-spacing:.02em}.account-credential-row small{line-height:1.45}
 
 .password-reveal-row{display:flex;align-items:center;gap:8px}.password-reveal-row input{flex:1;min-width:0}.password-reveal-row .btn{flex:0 0 auto}.account-settings-panel .field{margin:12px 0}
+
+#accountSettingsPanel{margin-top:14px}#accountSettingsPanel .field{margin:12px 0}.page-head #openAccountSettings{margin-left:auto;white-space:nowrap}
