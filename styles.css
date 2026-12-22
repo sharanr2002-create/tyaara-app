@@ -83,3 +83,17 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}.boot{padding:40
 .password-reveal-row{display:flex;align-items:center;gap:8px}.password-reveal-row input{flex:1;min-width:0}.password-reveal-row .btn{flex:0 0 auto}.account-settings-panel .field{margin:12px 0}
 
 #accountSettingsPanel{margin-top:14px}#accountSettingsPanel .field{margin:12px 0}.page-head #openAccountSettings{margin-left:auto;white-space:nowrap}
+
+/* Mobile/tablet navigation drawer: tap outside to close. */
+.sidebar-backdrop{display:none}
+@media(max-width:1050px){
+ .app-shell{display:block;min-height:100vh}
+ .main{width:100%;min-width:0}
+ .sidebar{position:fixed;z-index:30;inset:0 auto 0 0;width:min(290px,82vw);height:100dvh;overflow-y:auto;overscroll-behavior:contain;transform:translateX(-105%);transition:transform .22s ease;box-shadow:12px 0 32px rgba(10,20,35,.22)}
+ .sidebar.open{transform:translateX(0)}
+ .sidebar-backdrop{display:block;position:fixed;z-index:29;inset:0;width:100%;height:100%;padding:0;border:0;background:rgba(10,20,35,.42);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .22s ease,visibility .22s ease}
+ .sidebar-backdrop.visible{opacity:1;visibility:visible;pointer-events:auto}
+ .mobile-menu{display:inline-flex!important;align-items:center;justify-content:center}
+ .topbar{flex-wrap:wrap;padding:9px 14px}
+}
+@media(min-width:1051px){.sidebar-backdrop{display:none!important}.sidebar{transform:none!important}}
