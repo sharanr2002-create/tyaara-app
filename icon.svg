@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<rect width="512" height="512" rx="112" fill="#101b2b"/>
+<path d="M92 145h328v46H92z" fill="#d6b15e"/>
+<path d="M118 210h276v30H118z" fill="#fff" opacity=".9"/>
+<text x="256" y="355" text-anchor="middle" font-family="Arial,sans-serif" font-size="142" font-weight="700" fill="#fff">T</text>
+<circle cx="388" cy="378" r="35" fill="#d6b15e"/>
+</svg>
