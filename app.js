@@ -138,7 +138,10 @@ async function employeePage(v){
   permissions.financial_visibility=accountType==='admin'?'full':String(fd.get('financial_visibility')||'none');
   const button=e.target.querySelector('button[type="submit"]');button.disabled=true;button.textContent='Creating…';
   try{
-   const {data:created,error:createError}=await db.functions.invoke('create-tyaara-user',{body:{org_id:orgId,username:String(fd.get('username')).trim().toUpperCase(),password:String(fd.get('password')),display_name:String(fd.get('display_name')).trim(),account_type:accountType,permissions}});
+   const {data:sessionData,error:sessionError}=await db.auth.getSession();
+   const accessToken=sessionData?.session?.access_token;
+   if(sessionError||!accessToken)throw new Error('Your TYAARA session has expired. Sign out and sign in again, then retry.');
+   const {data:created,error:createError}=await db.functions.invoke('create-tyaara-user',{headers:{Authorization:'Bearer '+accessToken},body:{org_id:orgId,username:String(fd.get('username')).trim().toUpperCase(),password:String(fd.get('password')),display_name:String(fd.get('display_name')).trim(),account_type:accountType,permissions}});
    if(createError)throw createError;if(created&&created.error)throw new Error(created.error);
    alert('Account created. Share the User ID and password securely.');await employeePage(v);
   }catch(err){
