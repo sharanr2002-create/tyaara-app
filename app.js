@@ -3,6 +3,7 @@ const SUPABASE_URL='https://ycvrsdqaaejsbhomtxzx.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_tuG4FRzmIvg1X4eSuKhlnA_hPaFC4G6';
 const {createClient}=supabase; const db=createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
 const $=s=>document.querySelector(s); const money=n=>'₹'+Number(n||0).toLocaleString('en-IN',{maximumFractionDigits:2});
+let sessionEpoch=0;
 let user=null, membership=null, orgId=null, page='Dashboard', rows={events:[],vendors:[],workers:[],transactions:[]};
 const pageHistory=[];
 let pendingWhatsAppPdfFile=null;
@@ -12,24 +13,48 @@ const isAdmin=()=>membership?.role==='admin'; const perm=s=>isAdmin()?'full':(me
 function msg(t,kind='error'){return `<div class="${kind}">${esc(t)}</div>`}
 function loginView(error=''){ $('#app').innerHTML=`<div class="login-wrap"><form class="login" id="loginForm"><div class="brand">TYA<span>A</span>RA</div><div class="sub">Event management workspace</div>${error?msg(error):''}<div class="field"><label>User ID</label><input name="username" type="text" required autocomplete="username" autocapitalize="characters" placeholder="e.g. OWNER001"></div><div class="field"><label>Password</label><input name="password" type="password" required autocomplete="current-password"></div><button class="btn" style="width:100%">Sign in</button><p class="footnote">Sign in with the User ID provided by your TYAARA administrator.</p></form></div>`;$('#loginForm').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);const b=e.target.querySelector('button');b.disabled=true;b.textContent='Signing in…';let response,body;try{response=await fetch(SUPABASE_URL+'/functions/v1/username-login',{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json','apikey':SUPABASE_PUBLISHABLE_KEY},body:JSON.stringify({username:String(f.get('username')).trim().toUpperCase(),password:f.get('password')})});body=await response.json()}catch(fetchError){loginView('Could not reach the TYAARA login server. Check your connection and try again.');return}if(!response.ok){const detail=[body?.error||body?.message,body?.diagnostic?.message,body?.diagnostic?.details,body?.diagnostic?.hint].filter(Boolean).join(' — ');loginView(detail||('Login server returned HTTP '+response.status+'.'));return}if(!body?.access_token||!body?.refresh_token){loginView(body?.error||'User ID sign-in did not return a session.');return}const data=body;const {error:sessionError}=await db.auth.setSession({access_token:data.access_token,refresh_token:data.refresh_token});if(sessionError){loginView('Sign-in failed. Please try again.');return}await boot()}}
 function withTimeout(promise,label,ms=12000){return Promise.race([promise,new Promise((_,reject)=>setTimeout(()=>reject(new Error(label+' timed out. Check your internet connection and reload.')),ms))])}
+function clearSessionWorkspace(){
+ sessionEpoch++;
+ user=null;membership=null;orgId=null;page='Dashboard';pageHistory.length=0;
+ rows={events:[],vendors:[],workers:[],transactions:[]};
+ pendingWhatsAppPdfFile=null;
+}
 async function boot(){
+ const epoch=++sessionEpoch;
+ user=null;membership=null;orgId=null;page='Dashboard';pageHistory.length=0;
+ rows={events:[],vendors:[],workers:[],transactions:[]};pendingWhatsAppPdfFile=null;
  try{
   const sessionResult=await withTimeout(db.auth.getSession(),'Session check');
+  if(epoch!==sessionEpoch)return;
   user=sessionResult.data?.session?.user||null;
-  if(!user){loginView();return}
-  const result=await withTimeout(db.from('org_memberships').select('id,org_id,user_id,username,display_name,role,active,permissions').eq('user_id',user.id).eq('active',true).limit(1).maybeSingle(),'Workspace access check');
-  if(result.error||!result.data){await db.auth.signOut();loginView(result.error?.message||'No active TYAARA membership was found. Ask the administrator to add your membership.');return}
+  if(!user){clearSessionWorkspace();loginView();return}
+  const authenticatedUserId=user.id;
+  const result=await withTimeout(db.from('org_memberships').select('id,org_id,user_id,username,display_name,role,active,permissions').eq('user_id',authenticatedUserId).eq('active',true).limit(1).maybeSingle(),'Workspace access check');
+  if(epoch!==sessionEpoch)return;
+  if(result.error||!result.data){clearSessionWorkspace();await db.auth.signOut();loginView(result.error?.message||'No active TYAARA membership was found. Ask the administrator to add your membership.');return}
   membership=result.data;orgId=result.data.org_id;
-  await withTimeout(loadAll(),'Workspace data loading',20000);
+  const activeOrgId=orgId;
+  await withTimeout(loadAll(epoch,activeOrgId),'Workspace data loading',20000);
+  if(epoch!==sessionEpoch)return;
+  page='Dashboard';pageHistory.length=0;
   render();
  }catch(error){
+  if(epoch!==sessionEpoch)return;
   console.error('TYAARA startup failed:',error);
+  clearSessionWorkspace();
   const root=$('#app');
-  if(root)root.innerHTML='<div class="login-wrap"><div class="login"><div class="brand">TYAARA</div><h2>Workspace could not load</h2><p>'+esc(error?.message||'An unexpected startup error occurred.')+'</p><button class="btn" id="retryBoot" style="width:100%">Try again</button><p class="footnote">If this continues, send this screen to TYAARA support.</p></div></div>';
+  if(root)root.innerHTML='<div class="login-wrap"><div class="login"><div class="brand">TYAARA</div><h2>Workspace could not load</h2><p>'+esc(error?.message||'An unexpected startup error occurred.')+'</p><button class="btn" id="retryBoot" style="width:100%">Try again</button><p class="footnote">Your previous workspace screen and records have been cleared.</p></div></div>';
   $('#retryBoot')?.addEventListener('click',()=>location.reload());
  }
 }
-async function loadAll(){const names=['events','vendors','workers','transactions'];for(const n of names){const {data,error}=await db.from(n).select('*').eq('org_id',orgId).order(n==='transactions'?'transaction_date':n==='events'?'event_date':'created_at',{ascending:false});if(error){console.warn(n,error.message);rows[n]=[]}else rows[n]=data||[]}}
+async function loadAll(epoch=sessionEpoch,activeOrgId=orgId){
+ const names=['events','vendors','workers','transactions'];
+ for(const n of names){
+  const {data,error}=await db.from(n).select('*').eq('org_id',activeOrgId).order(n==='transactions'?'transaction_date':n==='events'?'event_date':'created_at',{ascending:false});
+  if(epoch!==sessionEpoch)return;
+  if(error){console.warn(n,error.message);rows[n]=[]}else rows[n]=data||[];
+ }
+}
 let tyaaraInstallPrompt=null;
 window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();tyaaraInstallPrompt=event});
 function pinTyaaraToHome(){
@@ -43,7 +68,7 @@ function pinTyaaraToHome(){
 function shell(){return `<div class="app-shell"><aside class="sidebar" id="sidebar"><div class="brand">TYA<span>A</span>RA</div><div class="nav">${sections.filter(s=>s==='Dashboard'||(s==='Approvals'&&isAdmin())||(s==='User Accounts'&&isAdmin())||(s==='Transactions'&&can('transactions'))||(s==='Reports'&&can('transactions'))||(s==='WhatsApp Reports'&&isAdmin())||(s==='Events'&&can('events'))||(s==='Vendors'&&can('vendors'))||(s==='Workers'&&can('workers'))).map(s=>`<button data-page="${s}" class="${page===s?'active':''}">${({Dashboard:'◫',Transactions:'↔',Approvals:'✓',Events:'◇',Vendors:'▣',Workers:'♙','User Accounts':'♧',Reports:'▤','WhatsApp Reports':'◉'})[s]} &nbsp; ${s}</button>`).join('')}</div><div class="side-foot">Signed in as ${esc(membership.display_name)}<br>${esc(membership.role)}</div></aside><main class="main"><header class="topbar"><div><button class="btn soft mobile-menu" id="menuBtn">☰</button> ${page!=='Dashboard'?"<button type=\"button\" id=\"backBtn\" aria-label=\"Go back\" style=\"display:inline-flex!important;align-items:center;gap:5px;padding:9px 12px;margin-left:5px;border:1px solid #d5dce5;border-radius:10px;background:#eef1f5;color:#17263c;font-size:14px;font-weight:700;white-space:nowrap\">← Back</button>":''} <strong>${esc(page==='Employees'?'User Accounts':page)}</strong></div><div class="actions"><span class="muted">${esc(membership.display_name)}</span><button class="btn soft" id="pinApp">⌂ Pin app</button><button class="btn soft" id="signOut">Sign out</button></div></header><section class="content" id="view"></section></main></div>`}
 function navigateTo(next){if(!next||next===page)return;if(next==='Dashboard')pageHistory.length=0;else pageHistory.push(page);page=next;render()}
 function goBack(){const previous=pageHistory.pop();page=previous||'Dashboard';render()}
-function render(){ $('#app').innerHTML=shell();document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>navigateTo(b.dataset.page));$('#backBtn')?.addEventListener('click',goBack);$('#menuBtn')?.addEventListener('click',()=>$('#sidebar').classList.toggle('open'));$('#signOut').onclick=async()=>{await db.auth.signOut();membership=null;loginView()};$('#pinApp')?.addEventListener('click',pinTyaaraToHome);renderPage()}
+function render(){ $('#app').innerHTML=shell();document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>navigateTo(b.dataset.page));$('#backBtn')?.addEventListener('click',goBack);$('#menuBtn')?.addEventListener('click',()=>$('#sidebar').classList.toggle('open'));$('#signOut').onclick=async()=>{const button=$('#signOut');if(button){button.disabled=true;button.textContent='Signing out…'}clearSessionWorkspace();$('#app').innerHTML='<div class="login-wrap"><div class="login"><div class="brand">TYAARA</div><p>Signing out and clearing this workspace…</p></div></div>';try{const {error}=await db.auth.signOut();if(error)throw error;loginView()}catch(error){clearSessionWorkspace();loginView('Sign-out could not be confirmed. Reload this page before another person signs in. '+(error?.message||''))}};$('#pinApp')?.addEventListener('click',pinTyaaraToHome);renderPage()}
 function dashCard(kind,icon,label,value){return '<article class="dash-card '+kind+'"><span class="dash-icon">'+icon+'</span><span class="dash-label">'+label+'</span><strong>'+value+'</strong></article>'}
 function stat(label,value){return `<div class="stat"><small>${label}</small><b>${value}</b></div>`}
 function table(headers,body){return `<div class="panel"><table><thead><tr>${headers.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${body||`<tr><td colspan="${headers.length}" class="empty">No records yet</td></tr>`}</tbody></table></div>`}
