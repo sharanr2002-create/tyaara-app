@@ -79,3 +79,5 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}.boot{padding:40
 .transaction-actions{gap:6px;flex-wrap:nowrap}.transaction-actions .btn{padding:7px 10px;font-size:12px}.transaction-history-panel{margin-top:20px}.account-settings-row{margin-top:12px}.account-settings-panel{margin-top:10px;padding:14px;border:1px solid #dce2ea;border-radius:12px;background:#f7f9fc}.account-settings-panel[hidden],.transaction-history-panel[hidden]{display:none!important}
 
 .account-credential-row{display:flex;flex-direction:column;gap:4px;padding:10px 0;border-bottom:1px solid #e2e7ee;margin-bottom:8px}.account-credential-row strong{font-size:15px;letter-spacing:.02em}.account-credential-row small{line-height:1.45}
+
+.password-reveal-row{display:flex;align-items:center;gap:8px}.password-reveal-row input{flex:1;min-width:0}.password-reveal-row .btn{flex:0 0 auto}.account-settings-panel .field{margin:12px 0}
