@@ -135,6 +135,33 @@ Deno.serve(async (req) => {
       return json({ success: true, transaction_id: transactionId, archived: true });
     }
 
+    if (body?.mode === "delete_fund_assignment") {
+      const assignmentId = String(body?.assignment_id || "");
+      if (!assignmentId) return json({ error: "Fund assignment ID is required." }, 400);
+      const trustedOrgId = callerMembership.org_id;
+      const { data: existing, error: lookupError } = await admin.from("fund_assignments")
+        .select("*").eq("id", assignmentId).eq("org_id", trustedOrgId).maybeSingle();
+      if (lookupError) return json({ error: "Could not load fund assignment for removal." }, 500);
+      if (!existing) return json({ error: "Fund assignment not found." }, 404);
+      const { error: archiveError } = await admin.from("fund_assignment_deletion_history").insert({
+        org_id: trustedOrgId,
+        original_assignment_id: existing.id,
+        assignment_snapshot: existing,
+        removed_by: callerId
+      });
+      if (archiveError) {
+        console.error("Fund assignment archive failed", archiveError.message);
+        return json({ error: "Fund assignment was not removed because its history could not be saved: " + archiveError.message }, 500);
+      }
+      const { error: deleteError } = await admin.from("fund_assignments").delete()
+        .eq("id", assignmentId).eq("org_id", trustedOrgId);
+      if (deleteError) {
+        console.error("Fund assignment delete failed", deleteError.message);
+        return json({ error: "History was saved, but the active fund assignment could not be removed: " + deleteError.message }, 500);
+      }
+      return json({ success: true, assignment_id: assignmentId, archived: true });
+    }
+
     if (body?.mode !== "update") return json({ error: "Unsupported transaction edit action." }, 400);
     const transactionId = String(body?.transaction_id || "");
     const input = body?.transaction || {};
