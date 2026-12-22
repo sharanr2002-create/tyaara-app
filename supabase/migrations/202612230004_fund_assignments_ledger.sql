@@ -1,3 +1,6 @@
+ALTER TABLE public.transactions ADD COLUMN IF NOT EXISTS vendor_id uuid NULL REFERENCES public.vendors(id) ON DELETE SET NULL;
+CREATE INDEX IF NOT EXISTS transactions_org_vendor_date_idx ON public.transactions(org_id,vendor_id,transaction_date);
+
 -- TYAARA Fund Assignments: append-only assignment records, editable by admins.
 CREATE TABLE IF NOT EXISTS public.fund_assignments (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
