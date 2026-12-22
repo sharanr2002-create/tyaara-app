@@ -4,7 +4,7 @@ const SUPABASE_PUBLISHABLE_KEY='sb_publishable_tuG4FRzmIvg1X4eSuKhlnA_hPaFC4G6';
 const {createClient}=supabase; const db=createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
 const $=s=>document.querySelector(s); const money=n=>'₹'+Number(n||0).toLocaleString('en-IN',{maximumFractionDigits:2});
 let sessionEpoch=0;
-let user=null, membership=null, orgId=null, page='Dashboard', rows={events:[],vendors:[],workers:[],transactions:[],memberships:[],workerFunds:[],fundAssignments:[]};
+let user=null, membership=null, orgId=null, page='Dashboard', rows={events:[],vendors:[],workers:[],transactions:[],memberships:[],workerFunds:[],fundAssignments:[],transactionArchive:[]};
 const pageHistory=[];
 let pendingWhatsAppPdfFile=null;
 let notificationRefreshTimer=null;
@@ -59,7 +59,7 @@ async function loadAll(epoch=sessionEpoch,activeOrgId=orgId){
  const {data:members,error:membersError}=await db.from('org_memberships').select('user_id,display_name,username').eq('org_id',activeOrgId);
  if(epoch!==sessionEpoch)return;
  if(membersError){console.warn('Could not load transaction creator names:',membersError.message);rows.memberships=[]}else rows.memberships=members||[];
- if(isAdmin()){const funds=await db.from('worker_fund_allocations').select('id,org_id,worker_id,allocated_amount,assignment_date').eq('org_id',activeOrgId);if(epoch!==sessionEpoch)return;if(funds.error){console.warn('Could not load worker funds:',funds.error.message);rows.workerFunds=[]}else rows.workerFunds=funds.data||[]}else rows.workerFunds=[];if(isAdmin()){const assignments=await db.from('fund_assignments').select('id,org_id,assignee_type,worker_id,vendor_id,assignment_date,amount,event_id,created_by,created_at').eq('org_id',activeOrgId).order('assignment_date',{ascending:false}).order('created_at',{ascending:false});if(epoch!==sessionEpoch)return;if(assignments.error){console.warn('Could not load fund assignments:',assignments.error.message);rows.fundAssignments=[]}else rows.fundAssignments=assignments.data||[]}else rows.fundAssignments=[];
+ if(isAdmin()){const funds=await db.from('worker_fund_allocations').select('id,org_id,worker_id,allocated_amount,assignment_date').eq('org_id',activeOrgId);if(epoch!==sessionEpoch)return;if(funds.error){console.warn('Could not load worker funds:',funds.error.message);rows.workerFunds=[]}else rows.workerFunds=funds.data||[]}else rows.workerFunds=[];if(isAdmin()){const assignments=await db.from('fund_assignments').select('id,org_id,assignee_type,worker_id,vendor_id,assignment_date,amount,event_id,created_by,created_at').eq('org_id',activeOrgId).order('assignment_date',{ascending:false}).order('created_at',{ascending:false});if(epoch!==sessionEpoch)return;if(assignments.error){console.warn('Could not load fund assignments:',assignments.error.message);rows.fundAssignments=[]}else rows.fundAssignments=assignments.data||[]}else rows.fundAssignments=[];if(isAdmin()){const archived=await db.from('transaction_deletion_history').select('id,org_id,original_transaction_id,transaction_snapshot,removed_by,removed_at').eq('org_id',activeOrgId).order('removed_at',{ascending:false});if(epoch!==sessionEpoch)return;if(archived.error){console.warn('Could not load transaction deletion history:',archived.error.message);rows.transactionArchive=[]}else rows.transactionArchive=archived.data||[]}else rows.transactionArchive=[];
 }
 let tyaaraInstallPrompt=null;
 window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();tyaaraInstallPrompt=event});
@@ -136,24 +136,24 @@ $('#makePdf').onclick=()=>generateFinancialPDF('share');$('#sendPdfWhatsApp').on
 $('#waFromDashboard')?.addEventListener('click',()=>{page='WhatsApp Reports';render()});$('#goReports').onclick=()=>{page='Reports';render()};$('#dashAllTransactions').onclick=()=>{page='Transactions';render()};return}
 if(page==='Transactions'){
  const adminEdit=isAdmin();
- const headers=['Date','Type','Payee','Worker','Added by','Category','Amount','Mode','Event','Status','Worker fund'];if(adminEdit)headers.push('Action');
- const grouped={};
- rows.transactions.forEach(t=>{const key=String(t.transaction_date||'').slice(0,7)||'undated';(grouped[key]??=[]).push(t)});
+ const headers=['Date','Type','Payee','Worker','Added by','Category','Amount','Mode','Event','Status','Worker fund'];if(adminEdit)headers.push('Actions');
+ const grouped={};rows.transactions.forEach(t=>{const key=String(t.transaction_date||'').slice(0,7)||'undated';(grouped[key]??=[]).push(t)});
  const monthKeys=Object.keys(grouped).sort((a,b)=>b.localeCompare(a));
  const body=monthKeys.map(key=>{
-  const items=grouped[key];
-  const approved=items.filter(t=>t.status==='approved');
+  const items=grouped[key],approved=items.filter(t=>t.status==='approved');
   const income=approved.filter(t=>String(t.transaction_type||'').toLowerCase()==='income').reduce((sum,t)=>sum+(Number(t.amount)||0),0);
   const expense=approved.filter(t=>String(t.transaction_type||'').toLowerCase()==='expense').reduce((sum,t)=>sum+(Number(t.amount)||0),0);
   const monthLabel=key==='undated'?'Date not set':new Date(Number(key.slice(0,4)),Number(key.slice(5,7))-1,1).toLocaleDateString('en-IN',{month:'long',year:'numeric'});
   const heading='<tr class="transaction-month-row"><td colspan="'+headers.length+'"><div class="transaction-month-heading"><strong>'+esc(monthLabel)+'</strong><span class="transaction-month-totals"><span class="month-income">Income: '+money(income)+'</span><span class="month-expense">Expenses: '+money(expense)+'</span></span></div></td></tr>';
-  const records=items.map(t=>{const creator=rows.memberships.find(m=>m.user_id===t.created_by);const addedBy=creator?.display_name||creator?.username||'Unknown user';const worker=rows.workers.find(w=>w.id===t.worker_id);const fundImpact=t.worker_id&&String(t.transaction_type).toLowerCase()==='expense'?(t.status==='approved'?'Deducted '+money(t.amount):t.status==='pending'?'Pending approval':'Not deducted'):'—';return `<tr><td>${esc(t.transaction_date)}</td><td>${esc(t.transaction_type)}</td><td>${esc(t.payee)}</td><td>${esc(worker?.name||'—')}</td><td>${esc(addedBy)}</td><td>${esc(t.category)}</td><td>${money(t.amount)}</td><td>${esc(t.payment_mode)}</td><td>${esc(rows.events.find(e=>e.id===t.event_id)?.name||'—')}</td><td><span class="tag ${t.status}">${t.status}</span></td><td>${esc(fundImpact)}</td>${adminEdit?`<td><button type="button" class="btn soft" data-edit-txn="${esc(t.id)}">Edit</button></td>`:''}</tr>`}).join('');
+  const records=items.map(t=>{const creator=rows.memberships.find(m=>m.user_id===t.created_by),addedBy=creator?.display_name||creator?.username||'Unknown user',worker=rows.workers.find(w=>w.id===t.worker_id),fundImpact=t.worker_id&&String(t.transaction_type).toLowerCase()==='expense'?(t.status==='approved'?'Deducted '+money(t.amount):t.status==='pending'?'Pending approval':'Not deducted'):'—';return '<tr><td>'+esc(t.transaction_date)+'</td><td>'+esc(t.transaction_type)+'</td><td>'+esc(t.payee)+'</td><td>'+esc(worker?.name||'—')+'</td><td>'+esc(addedBy)+'</td><td>'+esc(t.category)+'</td><td>'+money(t.amount)+'</td><td>'+esc(t.payment_mode)+'</td><td>'+esc(rows.events.find(e=>e.id===t.event_id)?.name||'—')+'</td><td><span class="tag '+esc(t.status)+'">'+esc(t.status)+'</span></td><td>'+esc(fundImpact)+'</td>'+(adminEdit?'<td><div class="actions transaction-actions"><button type="button" class="btn soft" data-edit-txn="'+esc(t.id)+'">Edit</button><button type="button" class="btn danger" data-remove-txn="'+esc(t.id)+'">Remove</button></div></td>':'')+'</tr>'}).join('');
   return heading+records;
  }).join('');
- v.innerHTML=`<div class="page-head"><h1>Transactions</h1>${can('transactions','add')?'<button class="btn gold" id="addTxn">+ Add transaction</button>':''}</div><div id="formArea"></div>${table(headers,body||'<tr><td colspan="'+headers.length+'">No transactions yet</td></tr>')}`;
+ const archived=adminEdit?(rows.transactionArchive||[]).map(a=>{const t=a.transaction_snapshot||{};return '<tr><td>'+esc(a.removed_at?new Date(a.removed_at).toLocaleString('en-IN'):'—')+'</td><td>'+esc(t.transaction_date||'—')+'</td><td>'+esc(t.transaction_type||'—')+'</td><td>'+esc(t.payee||'—')+'</td><td>'+money(t.amount||0)+'</td><td>'+esc(t.category||'—')+'</td><td>'+esc(rows.memberships.find(m=>m.user_id===a.removed_by)?.display_name||'Admin')+'</td></tr>'}).join(''):'';
+ v.innerHTML='<div class="page-head"><h1>Transactions</h1><div class="actions">'+(can('transactions','add')?'<button class="btn gold" id="addTxn">+ Add transaction</button>':'')+(adminEdit?'<button class="btn soft" id="toggleTxnHistory">Removed transaction history ('+(rows.transactionArchive||[]).length+')</button>':'')+'</div></div><div id="formArea"></div>'+table(headers,body||'<tr><td colspan="'+headers.length+'">No transactions yet</td></tr>')+(adminEdit?'<div class="panel transaction-history-panel" id="transactionHistoryPanel" hidden><h2>Removed transaction history</h2><p class="muted">Removed transactions are retained here for audit purposes.</p>'+table(['Removed at','Original date','Type','Payee','Amount','Category','Removed by'],archived||'<tr><td colspan="7">No transactions have been removed.</td></tr>')+'</div>':'');
  $('#addTxn')?.addEventListener('click',transactionForm);
- if(adminEdit)v.querySelectorAll('[data-edit-txn]').forEach(b=>b.addEventListener('click',()=>{const record=rows.transactions.find(t=>t.id===b.dataset.editTxn);if(record)transactionEditForm(record)}));
- return
+ $('#toggleTxnHistory')?.addEventListener('click',()=>{const panel=$('#transactionHistoryPanel');panel.hidden=!panel.hidden});
+ if(adminEdit){v.querySelectorAll('[data-edit-txn]').forEach(b=>b.addEventListener('click',()=>{const record=rows.transactions.find(t=>t.id===b.dataset.editTxn);if(record)transactionEditForm(record)}));v.querySelectorAll('[data-remove-txn]').forEach(b=>b.addEventListener('click',()=>{const record=rows.transactions.find(t=>t.id===b.dataset.removeTxn);if(record)transactionRemoveForm(record)}));}
+ return;
 }
 if(page==='Approvals'){v.innerHTML=`<div class="page-head"><h1>Approval queue</h1></div>${table(['Date','Type','Payee','Category','Amount','Submitted by','Action'],rows.transactions.filter(t=>t.status==='pending').map(t=>`<tr><td>${esc(t.transaction_date)}</td><td>${esc(t.transaction_type)}</td><td>${esc(t.payee)}</td><td>${esc(t.category)}</td><td>${money(t.amount)}</td><td>${esc(t.created_by)}</td><td><div class="actions"><button class="btn" data-approve="${t.id}">Approve</button><button class="btn danger" data-reject="${t.id}">Reject</button></div></td></tr>`).join(''))}`;document.querySelectorAll('[data-approve]').forEach(b=>b.onclick=()=>decide(b.dataset.approve,'approved'));document.querySelectorAll('[data-reject]').forEach(b=>b.onclick=()=>decide(b.dataset.reject,'rejected'));return}
 if(page==='Fund Assignments'){
@@ -354,6 +354,23 @@ async function invokeAdminEdit(body){
  let data={};
  try{data=await response.json()}catch(_){data={error:'The server returned an unreadable response.'}}
  return {data,error:response.ok?null:{message:data?.error||('Edge Function returned HTTP '+response.status),status:response.status,context:{clone:()=>({json:async()=>data,text:async()=>JSON.stringify(data)})}}};
+}
+function transactionRemoveForm(record){
+ if(!isAdmin()){alert('Only TYAARA admins can remove transactions.');return}
+ const area=$('#formArea');if(!area)return;
+ area.innerHTML='<div class="panel"><h2>Admin verification required</h2><p class="muted">Enter an active admin User ID and password to unlock transaction removal.</p><form id="txnRemoveVerify"><div class="form-grid"><div class="field"><label>Admin User ID</label><input name="username" autocomplete="username" autocapitalize="characters" required></div><div class="field"><label>Admin password</label><input name="password" type="password" autocomplete="current-password" required></div></div><div class="actions"><button class="btn gold" type="submit">Verify &amp; continue</button><button class="btn soft" type="button" id="cancelTxnRemove">Cancel</button></div><div id="txnRemoveMsg"></div></form></div>';
+ $('#cancelTxnRemove').onclick=()=>area.innerHTML='';
+ $('#txnRemoveVerify').onsubmit=async e=>{
+  e.preventDefault();const fd=new FormData(e.currentTarget),username=String(fd.get('username')||'').trim().toUpperCase(),password=String(fd.get('password')||''),button=e.currentTarget.querySelector('button[type="submit"]'),box=$('#txnRemoveMsg');
+  button.disabled=true;button.textContent='Verifying…';
+  const verified=await invokeAdminEdit({mode:'verify',org_id:orgId,username,password});
+  if(verified.error||!verified.data?.verified){box.innerHTML=msg(verified.data?.error||verified.error?.message||'Admin verification failed.');button.disabled=false;button.textContent='Verify & continue';return}
+  if(!confirm('Are you sure you want to remove this transaction? A full copy will be saved in Removed transaction history.')){area.innerHTML='';return}
+  button.textContent='Removing…';
+  const result=await invokeAdminEdit({mode:'delete',org_id:orgId,transaction_id:record.id,username,password});
+  if(result.error||!result.data?.success){box.innerHTML=msg(result.data?.error||result.error?.message||'Transaction could not be removed.');button.disabled=false;button.textContent='Verify & continue';return}
+  await loadAll();render();
+ };
 }
 function transactionEditForm(record){
  if(!isAdmin()){alert('Only TYAARA admins can edit transactions.');return}
