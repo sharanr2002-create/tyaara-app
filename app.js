@@ -200,13 +200,12 @@ async function whatsappReportsPage(v){
  const {data,error}=await db.from('whatsapp_report_recipients').select('*').eq('org_id',orgId).order('created_at',{ascending:false});
  const recipients=data||[];
  v.innerHTML=`<div class="page-head"><h1>WhatsApp reports</h1><button class="btn gold" id="addWaRecipient">+ Add recipient</button></div>
- <div class="notice"><b>WhatsApp delivery:</b> Manual PDF sharing remains available. The separate Business API button sends the actual PDF document from TYAARA after your confirmation. It requires Meta Cloud API credentials, recipient opt-in, and (for business-initiated conversations outside the 24-hour service window) an approved document template.</div>
+ <div class="notice"><b>Manual WhatsApp sending:</b> TYAARA creates the PDF and opens the iPhone share window with the PDF already attached. Choose WhatsApp Business, select the saved recipient and tap Send. You do not need to find or attach the PDF yourself.</div>
  <div id="waForm"></div><div id="waApiMsg"></div><div class="panel"><h2>Recipients</h2>${error?msg(error.message):''}
  ${recipients.length?recipients.map(r=>`<div class="panel wa-recipient-card"><div class="wa-recipient-head"><div><b>${esc(r.recipient_name)}</b><div class="muted">${esc(r.phone_number)} · ${esc(r.report_frequency)} · ${esc(r.send_time||'20:00')}</div></div><div class="wa-recipient-tools"><span class="tag ${r.is_enabled?'approved':'pending'}">${r.is_enabled?'Enabled':'Disabled'}</span></div></div>
- <div class="actions wa-recipient-actions"><button class="btn gold" data-wa-api="${r.id}" ${r.whatsapp_opt_in?'':'disabled'}>Send PDF via WhatsApp Business API</button><button class="btn soft" data-wa-pdf="${r.id}">Share PDF manually</button><button class="btn soft" data-wa-send="${r.id}">Prepare text report</button><span class="wa-edit-delete"><button class="btn soft" data-wa-edit="${r.id}">Edit</button><button class="btn danger" data-wa-delete="${r.id}">Delete</button></span></div></div>`).join(''):'<div class="empty">No WhatsApp recipients added yet.</div>'}</div>
- <div class="panel"><h2>Reminder settings — manual send only</h2><p class="muted">The time and frequency are saved as preferences only. They do not trigger a WhatsApp message, notification, or background task. Open TYAARA, prepare the PDF, then tap the saved recipient's Share PDF button and choose WhatsApp. Confirm sending manually.</p></div>`;
+ <div class="actions wa-recipient-actions"><button class="btn gold" data-wa-pdf="${r.id}">Create PDF & Share (PDF attached)</button><button class="btn soft" data-wa-send="${r.id}">Prepare text report</button><span class="wa-edit-delete"><button class="btn soft" data-wa-edit="${r.id}">Edit</button><button class="btn danger" data-wa-delete="${r.id}">Delete</button></span></div></div>`).join(''):'<div class="empty">No WhatsApp recipients added yet.</div>'}</div>
+ <div class="panel"><h2>Reminder settings — manual send only</h2><p class="muted">The time and frequency are saved as preferences only. They do not trigger a WhatsApp message, notification, or background task. Tap Create PDF & Share; the generated PDF is already attached to the iPhone share window. Choose WhatsApp Business and confirm sending.</p></div>`;
  $('#addWaRecipient').onclick=()=>waRecipientForm();
- v.querySelectorAll('[data-wa-api]').forEach(b=>b.onclick=()=>{const r=recipients.find(x=>x.id===b.dataset.waApi);if(r&&confirm('Send the financial PDF to '+r.recipient_name+' ('+r.phone_number+') through WhatsApp Business API now?'))generateFinancialPDF('cloudSend',r)});
   v.querySelectorAll('[data-wa-send]').forEach(b=>b.onclick=()=>{const r=recipients.find(x=>x.id===b.dataset.waSend);if(r)openWhatsAppReport(r)});
  v.querySelectorAll('[data-wa-pdf]').forEach(b=>b.onclick=()=>{const r=recipients.find(x=>x.id===b.dataset.waPdf);if(r)openRecipientPdf(r)});
  v.querySelectorAll('[data-wa-edit]').forEach(b=>b.onclick=()=>{const r=recipients.find(x=>x.id===b.dataset.waEdit);if(r)waRecipientForm(r)});
@@ -217,7 +216,6 @@ function waRecipientForm(r=null){
  area.innerHTML=`<div class="panel"><h2>${r?'Edit':'Add'} WhatsApp recipient</h2><form id="waRecipientForm"><div class="form-grid">
  <div class="field"><label>Recipient name</label><input name="recipient_name" required value="${esc(r?.recipient_name||'')}"></div>
  <div class="field"><label>WhatsApp number (country code + number)</label><input name="phone_number" type="tel" required placeholder="919876543210" value="${esc(r?.phone_number||'')}"></div>
- <div class="field"><label><input name="whatsapp_opt_in" type="checkbox" value="true" ${r?.whatsapp_opt_in?'checked':''}> Recipient has explicitly agreed to receive TYAARA reports on WhatsApp</label></div>
   <div class="field"><label>Report frequency</label><select name="report_frequency"><option value="daily" ${r?.report_frequency==='daily'?'selected':''}>Daily</option><option value="weekly" ${r?.report_frequency==='weekly'?'selected':''}>Weekly</option><option value="monthly" ${r?.report_frequency==='monthly'?'selected':''}>Monthly</option></select></div>
  <div class="field"><label>Reminder time only (India — does not send automatically)</label><input name="send_time" type="time" value="${esc((r?.send_time||'20:00:00').slice(0,5))}"></div>
  <div class="field"><label>Report type</label><select name="report_type"><option value="summary">Financial summary</option><option value="transactions">Recent transactions</option></select></div>
@@ -225,7 +223,6 @@ function waRecipientForm(r=null){
  </div><div class="actions"><button class="btn gold">Save recipient</button><button class="btn soft" type="button" id="waCancel">Cancel</button></div><div id="waMsg"></div></form></div>`;
  $('#waCancel').onclick=()=>area.innerHTML='';
  $('#waRecipientForm').onsubmit=async e=>{e.preventDefault();const fd=new FormData(e.target);let phone=String(fd.get('phone_number')||'').replace(/\D/g,'');if(/^\d{10}$/.test(phone))phone='91'+phone;if(!/^\d{12,15}$/.test(phone)){$('#waMsg').innerHTML=msg('Enter a valid WhatsApp number. For India, enter your 10-digit mobile number; TYAARA will add +91 automatically.');return}
- const optedIn=fd.get('whatsapp_opt_in')==='true';const payload={org_id:orgId,recipient_name:String(fd.get('recipient_name')).trim(),phone_number:phone,delivery_mode:'manual',report_frequency:fd.get('report_frequency'),report_types:[fd.get('report_type')],send_time:fd.get('send_time')||'20:00',timezone:'Asia/Kolkata',is_enabled:fd.get('is_enabled')==='true',whatsapp_opt_in:optedIn,whatsapp_opt_in_at:optedIn?(r?.whatsapp_opt_in_at||new Date().toISOString()):null};
  const result=r?await db.from('whatsapp_report_recipients').update(payload).eq('id',r.id).eq('org_id',orgId):await db.from('whatsapp_report_recipients').insert({...payload,created_by:user.id});
  if(result.error){$('#waMsg').innerHTML=msg(result.error.message);return}whatsappReportsPage($('#view'));
  };
@@ -246,7 +243,7 @@ function openWhatsAppReport(r){
 }
 
 
-function openRecipientPdf(recipient){return generateFinancialPDF('prepareWhatsApp',[recipient])}
+ function openRecipientPdf(recipient){if(!recipient?.is_enabled){alert('This recipient is disabled. Enable it before sharing a report.');return}return generateFinancialPDF('share',recipient)}
 async function startWhatsAppPdfFlow(){
  const box=$('#pdfMsg');
  if(!isAdmin()){if(box)box.innerHTML=msg('Only an admin can use saved WhatsApp recipients.');return}
@@ -317,19 +314,7 @@ async function generateFinancialPDF(mode='share',recipient=null,chatWindow=null)
   const filename='TYAARA-Financial-Report-'+from+'-to-'+to+'.pdf';
   const blob=doc.output('blob');
   const file=new File([blob],filename,{type:'application/pdf'});
-  if(mode==='cloudSend'&&recipient){
-    if(!isAdmin())throw new Error('Only an organization admin can send financial reports through WhatsApp Business API.');
-    if(!recipient.whatsapp_opt_in)throw new Error('This recipient has not been marked as opted in. Edit the recipient and confirm their WhatsApp consent first.');
-    if(blob.size>12*1024*1024)throw new Error('This PDF is larger than 12 MB. Reduce the date range and try again.');
-    msgBox.innerHTML=msg('Sending the PDF document securely through WhatsApp Business…','success');
-    const bytes=new Uint8Array(await blob.arrayBuffer());let binary='';for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));
-    const {data,error}=await db.functions.invoke('send-whatsapp-pdf',{body:{org_id:orgId,recipient_id:recipient.id,filename,pdf_base64:btoa(binary)}});
-    if(error)throw new Error(data?.error||error.message||'WhatsApp Business API request failed.');
-    if(!data?.success)throw new Error(data?.error||'WhatsApp did not confirm the document request.');
-    msgBox.innerHTML=msg('PDF document accepted by WhatsApp Business for '+esc(data.recipient_name)+' ('+esc(data.phone_number)+'). Message ID: '+esc(data.message_id||'pending')+'.','success');
-    return;
-   }
-   if(mode==='prepareWhatsApp'&&Array.isArray(recipient)){
+  if(mode==='prepareWhatsApp'&&Array.isArray(recipient)){
     pendingWhatsAppPdfFile=file;
     msgBox.innerHTML='<div class="notice"><b>PDF is ready.</b> Tap the saved recipient below to open the iPhone sharing window with the PDF attached.</div><div class="actions">'+recipient.map(r=>'<button type="button" class="btn gold" data-share-prepared-pdf="'+esc(r.id)+'">Share PDF — '+esc(r.recipient_name)+' · '+esc(r.phone_number)+'</button>').join('')+'</div>';
     msgBox.querySelectorAll('[data-share-prepared-pdf]').forEach(b=>b.onclick=()=>{const r=recipient.find(x=>x.id===b.dataset.sharePreparedPdf);if(r)sharePreparedWhatsAppPdf(r)});
