@@ -473,7 +473,7 @@ async function employeePage(v){
    }
    html+='</div>';
   }
-  html+='<div class="account-settings-row"><button class="btn soft" type="button" data-account-settings-open="'+m.id+'">⚙ Account settings</button></div><div class="account-settings-panel" data-account-settings-panel="'+m.id+'" hidden><p class="muted">Change the login credentials for this account.</p><button class="btn gold" type="button" data-reset-login="'+m.id+'">Reset User ID &amp; Password</button></div>';
+  html+='<div class="account-settings-row"><button class="btn soft" type="button" data-account-settings-open="'+m.id+'">⚙ Account settings</button></div><div class="account-settings-panel" data-account-settings-panel="'+m.id+'" hidden><div class="account-credential-row"><span class="muted">Current User ID</span><strong>'+esc(m.username||"Not set")+'</strong></div><div class="account-credential-row"><span class="muted">Current password</span><strong>••••••••</strong><small class="muted">For security, existing passwords cannot be viewed. Use Reset User ID &amp; Password to set a new one.</small></div><button class="btn gold" type="button" data-reset-login="'+m.id+'">Reset User ID &amp; Password</button></div>';
   if(m.role!=='admin')html+='<div class="actions" style="margin-top:12px"><button class="btn soft" data-active="'+m.id+'" data-value="'+(!m.active)+'">'+(m.active?'Deactivate':'Activate')+'</button></div>';
   html+='</div>';
  }
