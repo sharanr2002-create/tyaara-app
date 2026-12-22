@@ -157,8 +157,12 @@ function transactionEditForm(record){
    const fd=new FormData(e.currentTarget),button=e.currentTarget.querySelector('button[type="submit"]'),msgBox=$('#txnEditMsg');
    const transaction={transaction_date:fd.get('transaction_date'),transaction_type:fd.get('transaction_type'),payee:String(fd.get('payee')||'').trim(),category:String(fd.get('category')||'').trim(),amount:Number(fd.get('amount')),payment_mode:fd.get('payment_mode'),event_id:fd.get('event_id')||null,description:fd.get('description')};
    button.disabled=true;button.textContent='Saving…';
-   const {data,error}=await db.functions.invoke('admin-edit-transaction',{body:{mode:'update',org_id:orgId,transaction_id:record.id,username:verifiedCredentials.username,password:verifiedCredentials.password,transaction}});
-   if(error||!data?.success){msgBox.innerHTML=msg(data?.error||error?.message||'Transaction could not be updated.');button.disabled=false;button.textContent='Save changes';return}
+   let result;
+   try{result=await db.functions.invoke('admin-edit-transaction',{body:{mode:'update',org_id:orgId,transaction_id:record.id,username:verifiedCredentials.username,password:verifiedCredentials.password,transaction}})}catch(invokeError){result={error:invokeError}}
+   const {data,error}=result||{};
+   let serverMessage=data?.error||'';
+   if(error?.context&&typeof error.context.json==='function'){try{const body=await error.context.clone().json();serverMessage=body?.error||body?.message||serverMessage}catch{try{serverMessage=await error.context.clone().text()||serverMessage}catch{}}}
+   if(error||!data?.success){msgBox.innerHTML=msg(serverMessage||error?.message||'Transaction could not be updated.');button.disabled=false;button.textContent='Save changes';return}
    clear();await loadAll();render();
   };
  }
