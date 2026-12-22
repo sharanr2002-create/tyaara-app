@@ -34,18 +34,19 @@ Deno.serve(async (req) => {
     const accessToken = authorization.replace(/^Bearer\s+/i, "");
     if (!accessToken) return json({ error: "Sign in to TYAARA first." }, 401);
 
-    // Validate the caller token with the server-side Supabase Auth admin client.
-    // The browser sends its current session access token explicitly.
-    const admin = createClient(url, serviceKey, {
+    // Validate the explicit browser JWT with the public Auth client.
+    const sessionClient = createClient(url, authKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
-    const { data: authData, error: authError } = await admin.auth.getUser(accessToken);
+    const { data: authData, error: authError } = await sessionClient.auth.getUser(accessToken);
     const caller = authData?.user;
     if (authError || !caller) {
       console.error("admin-edit-transaction: bearer token validation failed", {
         message: authError?.message ?? "No authenticated user returned",
         status: authError?.status ?? null,
         code: authError?.code ?? null,
+        tokenPresent: Boolean(accessToken),
+        tokenLength: accessToken.length,
       });
       return json({
         error: "TYAARA could not validate your current login session.",
@@ -56,6 +57,10 @@ Deno.serve(async (req) => {
         },
       }, 401);
     }
+
+    const admin = createClient(url, serviceKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
 
     const body = await req.json();
     const username = String(body?.username || "").trim().toUpperCase();
