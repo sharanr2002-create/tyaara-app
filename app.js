@@ -5,6 +5,7 @@ const {createClient}=supabase; const db=createClient(SUPABASE_URL,SUPABASE_PUBLI
 const $=s=>document.querySelector(s); const money=n=>'₹'+Number(n||0).toLocaleString('en-IN',{maximumFractionDigits:2});
 let user=null, membership=null, orgId=null, page='Dashboard', rows={events:[],vendors:[],workers:[],transactions:[]};
 const pageHistory=[];
+let pendingWhatsAppPdfFile=null;
 const sections=['Dashboard','Transactions','Approvals','Events','Vendors','Workers','User Accounts','Reports','WhatsApp Reports'];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const isAdmin=()=>membership?.role==='admin'; const perm=s=>isAdmin()?'full':(membership?.permissions?.[s]||'none'); const can=(s,l='view')=>{let p=perm(s);return p==='full'||(l==='view'&&['view','add','edit'].includes(p))||(l==='add'&&['add','edit'].includes(p))||(l==='edit'&&p==='edit')};
@@ -199,11 +200,11 @@ async function whatsappReportsPage(v){
  const {data,error}=await db.from('whatsapp_report_recipients').select('*').eq('org_id',orgId).order('created_at',{ascending:false});
  const recipients=data||[];
  v.innerHTML=`<div class="page-head"><h1>WhatsApp reports</h1><button class="btn gold" id="addWaRecipient">+ Add recipient</button></div>
- <div class="notice"><b>Manual WhatsApp sending — no automatic delivery:</b> Your saved time (for example, 4:41 AM) is only a reminder/preference. TYAARA will NOT send a message at that time. To send a report, open this page and tap <b>Create PDF &amp; Open WhatsApp</b>. TYAARA downloads the PDF and opens the saved recipient chat; attach the downloaded PDF and tap Send yourself. Nothing is sent automatically.</div>
+ <div class="notice"><b>Manual WhatsApp sending — no automatic delivery:</b> Your saved time is only a reminder/preference. TYAARA will NOT send a message at that time. To send a report, prepare the PDF and tap the saved recipient's Share PDF button. Choose WhatsApp and confirm sending manually.</div>
  <div id="waForm"></div><div class="panel"><h2>Recipients</h2>${error?msg(error.message):''}
  ${recipients.length?recipients.map(r=>`<div class="panel wa-recipient-card"><div class="wa-recipient-head"><div><b>${esc(r.recipient_name)}</b><div class="muted">${esc(r.phone_number)} · ${esc(r.report_frequency)} · ${esc(r.send_time||'20:00')}</div></div><div class="wa-recipient-tools"><span class="tag ${r.is_enabled?'approved':'pending'}">${r.is_enabled?'Enabled':'Disabled'}</span></div></div>
  <div class="actions wa-recipient-actions"><button class="btn gold" data-wa-pdf="${r.id}">Send PDF via WhatsApp</button><button class="btn soft" data-wa-send="${r.id}">Prepare text report</button><span class="wa-edit-delete"><button class="btn soft" data-wa-edit="${r.id}">Edit</button><button class="btn danger" data-wa-delete="${r.id}">Delete</button></span></div></div>`).join(''):'<div class="empty">No WhatsApp recipients added yet.</div>'}</div>
- <div class="panel"><h2>Reminder settings — manual send only</h2><p class="muted">The time and frequency are saved as preferences only. They do not trigger a WhatsApp message, notification, or background task. At the preferred time, open TYAARA, tap <b>Create PDF &amp; Open WhatsApp</b>, attach the downloaded PDF in the saved recipient chat, and tap Send yourself. Automatic sending is not configured.</p></div>`;
+ <div class="panel"><h2>Reminder settings — manual send only</h2><p class="muted">The time and frequency are saved as preferences only. They do not trigger a WhatsApp message, notification, or background task. Open TYAARA, prepare the PDF, then tap the saved recipient's Share PDF button and choose WhatsApp. Confirm sending manually.</p></div>`;
  $('#addWaRecipient').onclick=()=>waRecipientForm();
  v.querySelectorAll('[data-wa-send]').forEach(b=>b.onclick=()=>{const r=recipients.find(x=>x.id===b.dataset.waSend);if(r)openWhatsAppReport(r)});
  v.querySelectorAll('[data-wa-pdf]').forEach(b=>b.onclick=()=>{const r=recipients.find(x=>x.id===b.dataset.waPdf);if(r)openRecipientPdf(r)});
@@ -243,17 +244,34 @@ function openWhatsAppReport(r){
 }
 
 
-function openRecipientPdf(recipient){return generateFinancialPDF('whatsapp',recipient,null)}
+function openRecipientPdf(recipient){return generateFinancialPDF('prepareWhatsApp',[recipient])}
 async function startWhatsAppPdfFlow(){
- const chatWindow=null;const box=$('#pdfMsg');
- if(!isAdmin()){chatWindow?.close();if(box)box.innerHTML=msg('Only an admin can use saved WhatsApp recipients.');return}
- try{const {data,error}=await db.from('whatsapp_report_recipients').select('*').eq('org_id',orgId).eq('is_enabled',true).order('created_at',{ascending:false});
-  if(error)throw error;const recipients=data||[];
-  if(!recipients.length){chatWindow?.close();if(box)box.innerHTML=msg('No enabled WhatsApp recipients found. Add or enable a recipient in WhatsApp Reports.');return}
-  if(recipients.length===1){await generateFinancialPDF('whatsapp',recipients[0],null);return}
-  if(!box)return;box.innerHTML='<div class="panel"><b>Choose a saved WhatsApp recipient</b><div class="actions" id="pdfWaRecipientChoices">'+recipients.map(r=>'<button type="button" class="btn soft" data-pdf-wa-recipient="'+esc(r.id)+'">'+esc(r.recipient_name)+' · '+esc(r.phone_number)+'</button>').join('')+'</div></div>';
-  box.querySelectorAll('[data-pdf-wa-recipient]').forEach(b=>b.onclick=()=>{const recipient=recipients.find(r=>r.id===b.dataset.pdfWaRecipient);if(recipient)openRecipientPdf(recipient)});
- }catch(err){chatWindow?.close();if(box)box.innerHTML=msg(err.message||'Could not load saved WhatsApp recipients.')}
+ const box=$('#pdfMsg');
+ if(!isAdmin()){if(box)box.innerHTML=msg('Only an admin can use saved WhatsApp recipients.');return}
+ if(box)box.innerHTML=msg('Loading saved recipients and preparing your PDF…','success');
+ try{
+  const {data,error}=await db.from('whatsapp_report_recipients').select('*').eq('org_id',orgId).eq('is_enabled',true).order('created_at',{ascending:false});
+  if(error)throw error;
+  const recipients=data||[];
+  if(!recipients.length){if(box)box.innerHTML=msg('No enabled WhatsApp recipients found. Add or enable a recipient in WhatsApp Reports.');return}
+  await generateFinancialPDF('prepareWhatsApp',recipients);
+ }catch(err){if(box)box.innerHTML=msg(err.message||'Could not prepare WhatsApp PDF.')}
+}
+async function sharePreparedWhatsAppPdf(recipient){
+ const file=pendingWhatsAppPdfFile;const box=$('#pdfMsg');
+ if(!file){if(box)box.innerHTML=msg('Please prepare the PDF again.');return}
+ if(!navigator.share||!navigator.canShare||!navigator.canShare({files:[file]})){
+  if(box)box.innerHTML=msg('This browser cannot share PDF files directly. Open TYAARA in Safari and try again.');
+  return;
+ }
+ try{
+  const sharing=navigator.share({files:[file]});
+  if(box)box.innerHTML=msg('Choose WhatsApp in the iPhone share sheet, then choose '+recipient.recipient_name+' and send the PDF.','success');
+  await sharing;
+ }catch(err){
+  if(box&&err.name!=='AbortError')box.innerHTML=msg('iPhone could not open the PDF share sheet: '+(err.message||'Please try again.'));
+  else if(box)box.innerHTML=msg('Sharing cancelled. The PDF was not sent.');
+ }
 }
 async function generateFinancialPDF(mode='share',recipient=null,chatWindow=null){
  const todayLocal=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
@@ -297,19 +315,10 @@ async function generateFinancialPDF(mode='share',recipient=null,chatWindow=null)
   const filename='TYAARA-Financial-Report-'+from+'-to-'+to+'.pdf';
   const blob=doc.output('blob');
   const file=new File([blob],filename,{type:'application/pdf'});
-  if(mode==='whatsapp'&&recipient){
-    if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){
-     try{
-      await navigator.share({files:[file],title:'TYAARA Financial Report',text:'TYAARA financial report for '+recipient.recipient_name+' ('+recipient.phone_number+'). Period: '+from+' to '+to+'.'});
-      msgBox.innerHTML=msg('The PDF file was shared. Choose WhatsApp, select '+esc(recipient.recipient_name)+', then tap Send.','success');
-     }catch(shareError){
-      if(shareError.name==='AbortError'){msgBox.innerHTML=msg('Sharing cancelled. The PDF was not sent. Tap Create PDF & Open WhatsApp to try again.');}
-      else{const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);msgBox.innerHTML=msg('Your device could not open the file share sheet. The PDF was downloaded; open it from Files and share it to WhatsApp.','success');}
-     }
-    }else{
-     const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);
-     msgBox.innerHTML=msg('This browser does not support sharing PDF files directly. The PDF was downloaded; open it from Files and share it to WhatsApp.','success');
-    }
+  if(mode==='prepareWhatsApp'&&Array.isArray(recipient)){
+    pendingWhatsAppPdfFile=file;
+    msgBox.innerHTML='<div class="notice"><b>PDF is ready.</b> Tap the saved recipient below to open the iPhone sharing window with the PDF attached.</div><div class="actions">'+recipient.map(r=>'<button type="button" class="btn gold" data-share-prepared-pdf="'+esc(r.id)+'">Share PDF — '+esc(r.recipient_name)+' · '+esc(r.phone_number)+'</button>').join('')+'</div>';
+    msgBox.querySelectorAll('[data-share-prepared-pdf]').forEach(b=>b.onclick=()=>{const r=recipient.find(x=>x.id===b.dataset.sharePreparedPdf);if(r)sharePreparedWhatsAppPdf(r)});
     return;
    }
    if(mode==='share'&&navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){
