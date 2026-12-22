@@ -44,3 +44,6 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}.boot{padding:40
  .transaction-editor #txnEditForm>.actions{display:flex;flex-wrap:wrap}
 }
 @media(max-width:380px){.transaction-editor{padding:15px 12px}.transaction-editor-heading h2{font-size:18px}.transaction-editor #txnEditForm>.actions .btn{flex:1}}
+
+/* Dashboard approval notifications */
+.notification-btn{position:relative;display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--navy);font-size:21px;line-height:1;cursor:pointer}.notification-btn:focus-visible{outline:3px solid #c6a45d;outline-offset:2px}.notification-count{position:absolute;top:-7px;right:-7px;min-width:19px;height:19px;padding:0 5px;border-radius:999px;background:#c43e45;color:#fff;border:2px solid #fff;font-size:11px;font-weight:800;line-height:15px;text-align:center}.notification-count[hidden]{display:none}
