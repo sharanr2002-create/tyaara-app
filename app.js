@@ -31,7 +31,7 @@ async function boot(){
   const authenticatedUserId=user.id;
   const result=await withTimeout(db.from('org_memberships').select('id,org_id,user_id,username,display_name,role,active,permissions').eq('user_id',authenticatedUserId).eq('active',true).limit(1).maybeSingle(),'Workspace access check');
   if(epoch!==sessionEpoch)return;
-  if(result.error||!result.data){clearSessionWorkspace();await db.auth.signOut();loginView(result.error?.message||'No active TYAARA membership was found. Ask the administrator to add your membership.');return}
+  if(result.error||!result.data){clearSessionWorkspace();await db.auth.signOut({scope:'local'});loginView(result.error?.message||'No active TYAARA membership was found. Ask the administrator to add your membership.');return}
   membership=result.data;orgId=result.data.org_id;
   const activeOrgId=orgId;
   await withTimeout(loadAll(epoch,activeOrgId),'Workspace data loading',20000);
@@ -68,7 +68,27 @@ function pinTyaaraToHome(){
 function shell(){return `<div class="app-shell"><aside class="sidebar" id="sidebar"><div class="brand">TYA<span>A</span>RA</div><div class="nav">${sections.filter(s=>s==='Dashboard'||(s==='Approvals'&&isAdmin())||(s==='User Accounts'&&isAdmin())||(s==='Transactions'&&can('transactions'))||(s==='Reports'&&can('transactions'))||(s==='WhatsApp Reports'&&isAdmin())||(s==='Events'&&can('events'))||(s==='Vendors'&&can('vendors'))||(s==='Workers'&&can('workers'))).map(s=>`<button data-page="${s}" class="${page===s?'active':''}">${({Dashboard:'◫',Transactions:'↔',Approvals:'✓',Events:'◇',Vendors:'▣',Workers:'♙','User Accounts':'♧',Reports:'▤','WhatsApp Reports':'◉'})[s]} &nbsp; ${s}</button>`).join('')}</div><div class="side-foot">Signed in as ${esc(membership.display_name)}<br>${esc(membership.role)}</div></aside><main class="main"><header class="topbar"><div><button class="btn soft mobile-menu" id="menuBtn">☰</button> ${page!=='Dashboard'?"<button type=\"button\" id=\"backBtn\" aria-label=\"Go back\" style=\"display:inline-flex!important;align-items:center;gap:5px;padding:9px 12px;margin-left:5px;border:1px solid #d5dce5;border-radius:10px;background:#eef1f5;color:#17263c;font-size:14px;font-weight:700;white-space:nowrap\">← Back</button>":''} <strong>${esc(page==='Employees'?'User Accounts':page)}</strong></div><div class="actions"><span class="muted">${esc(membership.display_name)}</span><button class="btn soft" id="pinApp">⌂ Pin app</button><button class="btn soft" id="signOut">Sign out</button></div></header><section class="content" id="view"></section></main></div>`}
 function navigateTo(next){if(!next||next===page)return;if(next==='Dashboard')pageHistory.length=0;else pageHistory.push(page);page=next;render()}
 function goBack(){const previous=pageHistory.pop();page=previous||'Dashboard';render()}
-function render(){ $('#app').innerHTML=shell();document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>navigateTo(b.dataset.page));$('#backBtn')?.addEventListener('click',goBack);$('#menuBtn')?.addEventListener('click',()=>$('#sidebar').classList.toggle('open'));$('#signOut').onclick=async()=>{const button=$('#signOut');if(button){button.disabled=true;button.textContent='Signing out…'}clearSessionWorkspace();$('#app').innerHTML='<div class="login-wrap"><div class="login"><div class="brand">TYAARA</div><p>Signing out and clearing this workspace…</p></div></div>';try{const {error}=await db.auth.signOut();if(error)throw error;loginView()}catch(error){clearSessionWorkspace();loginView('Sign-out could not be confirmed. Reload this page before another person signs in. '+(error?.message||''))}};$('#pinApp')?.addEventListener('click',pinTyaaraToHome);renderPage()}
+async function finishLocalSignOut(){
+ // Clear the UI and in-memory records before showing the next sign-in screen.
+ clearSessionWorkspace();
+ try{
+  const {data,error}=await db.auth.getSession();
+  if(error)throw error;
+  // A missing session means the browser is already signed out. Do not turn
+  // that normal state into a sign-out error for the next person.
+  if(data?.session){
+   const result=await db.auth.signOut({scope:'local'});
+   if(result.error&&!/auth session missing/i.test(result.error.message||''))throw result.error;
+  }
+ }catch(error){
+  // Never leave the previous user's workspace visible. The local sign-in
+  // screen is safe to show even when Supabase has no session to revoke.
+  console.warn('TYAARA local sign-out cleanup:',error?.message||error);
+ }
+ clearSessionWorkspace();
+ loginView();
+}
+function render(){ $('#app').innerHTML=shell();document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>navigateTo(b.dataset.page));$('#backBtn')?.addEventListener('click',goBack);$('#menuBtn')?.addEventListener('click',()=>$('#sidebar').classList.toggle('open'));$('#signOut').onclick=async()=>{const button=$('#signOut');if(button){button.disabled=true;button.textContent='Signing out…'}clearSessionWorkspace();$('#app').innerHTML='<div class="login-wrap"><div class="login"><div class="brand">TYAARA</div><p>Signing out and clearing this workspace…</p></div></div>';await finishLocalSignOut()};$('#pinApp')?.addEventListener('click',pinTyaaraToHome);renderPage()}
 function dashCard(kind,icon,label,value){return '<article class="dash-card '+kind+'"><span class="dash-icon">'+icon+'</span><span class="dash-label">'+label+'</span><strong>'+value+'</strong></article>'}
 function stat(label,value){return `<div class="stat"><small>${label}</small><b>${value}</b></div>`}
 function table(headers,body){return `<div class="panel"><table><thead><tr>${headers.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${body||`<tr><td colspan="${headers.length}" class="empty">No records yet</td></tr>`}</tbody></table></div>`}
