@@ -1,0 +1,120 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+
+function keyMap(name: string): Record<string, string> {
+  try {
+    const parsed = JSON.parse(Deno.env.get(name) || "{}");
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+  } catch { return {}; }
+}
+function firstKey(map: Record<string, string>): string | undefined {
+  if (typeof map.default === "string" && map.default) return map.default;
+  return Object.values(map).find((v) => typeof v === "string" && v.length > 0);
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method !== "POST") return json({ error: "Method not allowed." }, 405);
+  try {
+    const url = Deno.env.get("SUPABASE_URL");
+    const secretKeys = keyMap("SUPABASE_SECRET_KEYS");
+    const publishableKeys = keyMap("SUPABASE_PUBLISHABLE_KEYS");
+    const serviceKey = firstKey(secretKeys) || Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || Deno.env.get("SUPABASE_SECRET_KEY");
+    const authKey = firstKey(publishableKeys) || Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY") || serviceKey;
+    if (!url || !serviceKey || !authKey) return json({ error: "Server authentication is not configured." }, 500);
+
+    const authorization = req.headers.get("Authorization") || "";
+    const accessToken = authorization.replace(/^Bearer\s+/i, "");
+    if (!accessToken) return json({ error: "Sign in to TYAARA first." }, 401);
+
+    const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { data: authData, error: authError } = await admin.auth.getUser(accessToken);
+    const caller = authData?.user;
+    if (authError || !caller) return json({ error: "Your TYAARA session has expired. Sign in again." }, 401);
+
+    const body = await req.json();
+    const username = String(body?.username || "").trim().toUpperCase();
+    const password = body?.password;
+    const orgId = String(body?.org_id || "");
+    if (!/^[A-Z0-9_-]{3,40}$/.test(username) || typeof password !== "string" || !password || !orgId) {
+      return json({ error: "Enter the admin User ID and password." }, 400);
+    }
+
+    // The caller must already be an active admin. Credentials cannot elevate employees,
+    // workers, or vendors, even if they know another administrator's password.
+    const { data: callerMembership, error: callerMembershipError } = await admin
+      .from("org_memberships").select("user_id,org_id,username,role,active")
+      .eq("user_id", caller.id).eq("org_id", orgId).eq("active", true).maybeSingle();
+    if (callerMembershipError || !callerMembership || callerMembership.role !== "admin") {
+      return json({ error: "Only the currently signed-in organization admin can edit transactions." }, 403);
+    }
+    if (String(callerMembership.username || "").toUpperCase() !== username) {
+      return json({ error: "The User ID must belong to the currently signed-in admin." }, 401);
+    }
+
+    const { data: authUser, error: userError } = await admin.auth.admin.getUserById(caller.id);
+    const email = authUser?.user?.email;
+    if (userError || !email) return json({ error: "The admin login account could not be verified." }, 401);
+
+    const authClient = createClient(url, authKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { data: signedIn, error: passwordError } = await authClient.auth.signInWithPassword({ email, password });
+    if (passwordError || signedIn.user?.id !== caller.id) {
+      return json({ error: "Admin User ID or password is incorrect." }, 401);
+    }
+    await authClient.auth.signOut();
+
+    if (body?.mode === "verify") return json({ success: true, verified: true });
+
+    if (body?.mode !== "update") return json({ error: "Unsupported transaction edit action." }, 400);
+    const transactionId = String(body?.transaction_id || "");
+    const input = body?.transaction || {};
+    const amount = Number(input.amount);
+    const date = String(input.transaction_date || "");
+    const type = String(input.transaction_type || "");
+    const payee = String(input.payee || "").trim();
+    const category = String(input.category || "").trim();
+    const paymentMode = String(input.payment_mode || "");
+    const description = String(input.description || "");
+    const eventId = input.event_id ? String(input.event_id) : null;
+
+    if (!transactionId || !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+        !["Income", "Expense"].includes(type) || !payee || !category ||
+        !Number.isFinite(amount) || amount <= 0 ||
+        !["Cash", "GPay", "PhonePe", "Paytm", "Bank transfer", "UPI", "Card", "Other"].includes(paymentMode)) {
+      return json({ error: "Check the date, type, payee, category, amount and payment mode." }, 400);
+    }
+    if (eventId) {
+      const { data: event, error: eventError } = await admin.from("events").select("id")
+        .eq("id", eventId).eq("org_id", orgId).maybeSingle();
+      if (eventError || !event) return json({ error: "Selected event does not belong to this organization." }, 400);
+    }
+    const patch = {
+      transaction_date: date,
+      transaction_type: type,
+      payee,
+      category,
+      amount,
+      payment_mode: paymentMode,
+      event_id: eventId,
+      description,
+    };
+    const { data: updated, error: updateError } = await admin.from("transactions")
+      .update(patch).eq("id", transactionId).eq("org_id", orgId).select("id").maybeSingle();
+    if (updateError) {
+      console.error("Admin transaction update failed", updateError.message);
+      return json({ error: "Could not update this transaction. " + updateError.message }, 400);
+    }
+    if (!updated) return json({ error: "Transaction not found in this organization." }, 404);
+    return json({ success: true, transaction_id: updated.id });
+  } catch (error) {
+    console.error("admin-edit-transaction failed", error);
+    return json({ error: error instanceof Error ? error.message : "Transaction edit failed." }, 500);
+  }
+});
