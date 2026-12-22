@@ -69,7 +69,7 @@ returns trigger
 language plpgsql
 security invoker
 set search_path = public
-as $
+as $$
 begin
   if not exists (
     select 1 from public.workers w
@@ -80,7 +80,7 @@ begin
   new.updated_at = now();
   return new;
 end;
-$;
+$$;
 
 drop trigger if exists tyaara_validate_worker_fund_org on public.worker_fund_allocations;
 create trigger tyaara_validate_worker_fund_org
