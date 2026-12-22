@@ -126,10 +126,31 @@ Deno.serve(async (req) => {
         !["Cash", "GPay", "PhonePe", "Paytm", "Bank transfer", "UPI", "Card", "Other"].includes(paymentMode)) {
       return json({ error: "Check the date, type, payee, category, amount and payment mode." }, 400);
     }
+    // Resolve the organization from the authenticated admin membership and
+    // the transaction row, never from a client-supplied organization value.
+    const trustedOrgId = callerMembership.org_id;
+    const { data: existingTransaction, error: transactionLookupError } = await admin
+      .from("transactions").select("id,org_id")
+      .eq("id", transactionId).eq("org_id", trustedOrgId).maybeSingle();
+    if (transactionLookupError) {
+      console.error("Transaction ownership lookup failed", transactionLookupError.message);
+      return json({ error: "Could not verify transaction ownership." }, 500);
+    }
+    if (!existingTransaction) {
+      return json({ error: "Transaction not found in the signed-in admin's organization." }, 404);
+    }
+
     if (eventId) {
-      const { data: event, error: eventError } = await admin.from("events").select("id")
-        .eq("id", eventId).eq("org_id", orgId).maybeSingle();
-      if (eventError || !event) return json({ error: "Selected event does not belong to this organization." }, 400);
+      const { data: event, error: eventError } = await admin.from("events")
+        .select("id,org_id").eq("id", eventId).maybeSingle();
+      if (eventError) {
+        console.error("Event lookup failed", eventError.message);
+        return json({ error: "Could not verify the selected event." }, 500);
+      }
+      if (!event) return json({ error: "The selected event no longer exists. Refresh Events and try again." }, 400);
+      if (event.org_id !== trustedOrgId) {
+        return json({ error: "The selected event belongs to a different organization. Refresh TYAARA and select an event from your current workspace." }, 403);
+      }
     }
     const patch = {
       transaction_date: date,
@@ -142,7 +163,7 @@ Deno.serve(async (req) => {
       description,
     };
     const { data: updated, error: updateError } = await admin.from("transactions")
-      .update(patch).eq("id", transactionId).eq("org_id", orgId).select("id").maybeSingle();
+      .update(patch).eq("id", transactionId).eq("org_id", trustedOrgId).select("id").maybeSingle();
     if (updateError) {
       console.error("Admin transaction update failed", updateError.message);
       return json({ error: "Could not update this transaction. " + updateError.message }, 400);
