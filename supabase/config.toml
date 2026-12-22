@@ -6,3 +6,6 @@ verify_jwt = true
 
 [functions.send-whatsapp-pdf]
 verify_jwt = true
+
+[functions.admin-edit-transaction]
+verify_jwt = true
