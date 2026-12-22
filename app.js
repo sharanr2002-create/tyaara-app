@@ -65,7 +65,35 @@ $('#makePdf').onclick=()=>generateFinancialPDF('share');$('#sendPdfWhatsApp').on
 $('#waFromDashboard')?.addEventListener('click',()=>{page='WhatsApp Reports';render()});$('#goReports').onclick=()=>{page='Reports';render()};$('#dashAllTransactions').onclick=()=>{page='Transactions';render()};return}
 if(page==='Transactions'){const adminEdit=isAdmin();const headers=['Date','Type','Payee','Category','Amount','Mode','Event','Status'];if(adminEdit)headers.push('Action');const body=rows.transactions.map(t=>`<tr><td>${esc(t.transaction_date)}</td><td>${esc(t.transaction_type)}</td><td>${esc(t.payee)}</td><td>${esc(t.category)}</td><td>${money(t.amount)}</td><td>${esc(t.payment_mode)}</td><td>${esc(rows.events.find(e=>e.id===t.event_id)?.name||'—')}</td><td><span class="tag ${t.status}">${t.status}</span></td>${adminEdit?`<td><button type="button" class="btn soft" data-edit-txn="${esc(t.id)}">Edit</button></td>`:''}</tr>`).join('');v.innerHTML=`<div class="page-head"><h1>Transactions</h1>${can('transactions','add')?'<button class="btn gold" id="addTxn">+ Add transaction</button>':''}</div><div id="formArea"></div>${table(headers,body)}`;$('#addTxn')?.addEventListener('click',transactionForm);if(adminEdit)v.querySelectorAll('[data-edit-txn]').forEach(b=>b.addEventListener('click',()=>{const record=rows.transactions.find(t=>t.id===b.dataset.editTxn);if(record)transactionEditForm(record)}));return}
 if(page==='Approvals'){v.innerHTML=`<div class="page-head"><h1>Approval queue</h1></div>${table(['Date','Type','Payee','Category','Amount','Submitted by','Action'],rows.transactions.filter(t=>t.status==='pending').map(t=>`<tr><td>${esc(t.transaction_date)}</td><td>${esc(t.transaction_type)}</td><td>${esc(t.payee)}</td><td>${esc(t.category)}</td><td>${money(t.amount)}</td><td>${esc(t.created_by)}</td><td><div class="actions"><button class="btn" data-approve="${t.id}">Approve</button><button class="btn danger" data-reject="${t.id}">Reject</button></div></td></tr>`).join(''))}`;document.querySelectorAll('[data-approve]').forEach(b=>b.onclick=()=>decide(b.dataset.approve,'approved'));document.querySelectorAll('[data-reject]').forEach(b=>b.onclick=()=>decide(b.dataset.reject,'rejected'));return}
-if(['Events','Vendors','Workers'].includes(page)){const key=page.toLowerCase();const allowed=can(key,'add'),editable=can(key,'edit'),deletable=isAdmin()||perm(key)==='full';const data=rows[key];if(key==='workers'||key==='vendors'){const noun=key==='workers'?'Worker':'Vendor',amountLabel=key==='workers'?'Wage amount':'Agreed amount';const cards=data.map(x=>'<article class="person-card"><div class="person-card-main"><div class="person-card-title">'+esc(x.name)+'</div><div class="person-card-phone">'+esc(x.phone||'No phone number')+'</div><div class="person-card-amount"><span>'+amountLabel+'</span><strong>'+money(key==='workers'?x.wage_amount:x.agreed_amount)+'</strong></div></div><div class="person-card-actions">'+(editable?'<button class="btn soft" type="button" data-edit-master="'+esc(x.id)+'">Edit details</button>':'')+(deletable?'<button class="btn danger" type="button" data-delete-master="'+esc(x.id)+'">Delete record</button>':'')+'</div></article>').join('');v.innerHTML='<div class="page-head"><h1>'+page+'</h1>'+(allowed?'<button class="btn gold" id="addMaster">+ Add '+noun.toLowerCase()+'</button>':'')+'</div><div id="formArea"></div><div class="person-list">'+(cards||'<div class="panel empty">No '+key+' added yet.</div>')+'</div>';$('#addMaster')?.addEventListener('click',()=>masterForm(key));v.querySelectorAll('[data-edit-master]').forEach(b=>b.onclick=()=>masterForm(key,data.find(x=>x.id===b.dataset.editMaster)));v.querySelectorAll('[data-delete-master]').forEach(b=>b.onclick=async()=>{const record=data.find(x=>x.id===b.dataset.deleteMaster);if(!record||!confirm('Permanently delete '+record.name+'?'))return;b.disabled=true;const {error}=await db.from(key).delete().eq('id',record.id).eq('org_id',orgId);if(error){alert('Delete failed: '+error.message);b.disabled=false;return}await loadAll();render()});return}const heads=['Event','Date','Description'];const body=data.map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+esc(x.event_date||'—')+'</td><td>'+esc(x.description||'')+'</td></tr>').join('');v.innerHTML='<div class="page-head"><h1>Events</h1>'+(allowed?'<button class="btn gold" id="addMaster">+ Add event</button>':'')+'</div><div id="formArea"></div>'+table(heads,body);$('#addMaster')?.addEventListener('click',()=>masterForm(key));return}
+if(['Events','Vendors','Workers'].includes(page)){
+ const key=page.toLowerCase(),allowed=can(key,'add'),editable=key==='events'?isAdmin():can(key,'edit'),deletable=key==='events'?isAdmin():(isAdmin()||perm(key)==='full'),data=rows[key];
+ if(key==='workers'||key==='vendors'){
+  const noun=key==='workers'?'Worker':'Vendor',amountLabel=key==='workers'?'Wage amount':'Agreed amount';
+  const cards=data.map(x=>'<article class="person-card"><div class="person-card-main"><div class="person-card-title">'+esc(x.name)+'</div><div class="person-card-phone">'+esc(x.phone||'No phone number')+'</div><div class="person-card-amount"><span>'+amountLabel+'</span><strong>'+money(key==='workers'?x.wage_amount:x.agreed_amount)+'</strong></div></div><div class="person-card-actions">'+(editable?'<button class="btn soft" type="button" data-edit-master="'+esc(x.id)+'">Edit details</button>':'')+(deletable?'<button class="btn danger" type="button" data-delete-master="'+esc(x.id)+'">Delete record</button>':'')+'</div></article>').join('');
+  v.innerHTML='<div class="page-head"><h1>'+page+'</h1>'+(allowed?'<button class="btn gold" id="addMaster">+ Add '+noun.toLowerCase()+'</button>':'')+'</div><div id="formArea"></div><div class="person-list">'+(cards||'<div class="panel empty">No '+key+' added yet.</div>')+'</div>';
+  $('#addMaster')?.addEventListener('click',()=>masterForm(key));
+  v.querySelectorAll('[data-edit-master]').forEach(b=>b.onclick=()=>masterForm(key,data.find(x=>x.id===b.dataset.editMaster)));
+  v.querySelectorAll('[data-delete-master]').forEach(b=>b.onclick=async()=>{
+   const record=data.find(x=>x.id===b.dataset.deleteMaster);if(!record||!confirm('Permanently delete '+record.name+'?'))return;
+   b.disabled=true;const {error}=await db.from(key).delete().eq('id',record.id).eq('org_id',orgId);
+   if(error){alert('Delete failed: '+error.message);b.disabled=false;return}await loadAll();render();
+  });return;
+ }
+ const heads=['Event','Date','Description'];if(isAdmin())heads.push('Action');
+ const body=data.map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+esc(x.event_date||'—')+'</td><td>'+esc(x.description||'')+'</td>'+(isAdmin()?'<td><div class="actions"><button type="button" class="btn soft" data-edit-event="'+esc(x.id)+'">Edit</button><button type="button" class="btn danger" data-delete-event="'+esc(x.id)+'">Remove</button></div></td>':'')+'</tr>').join('');
+ v.innerHTML='<div class="page-head"><h1>Events</h1>'+(allowed?'<button class="btn gold" id="addMaster">+ Add event</button>':'')+'</div><div id="formArea"></div>'+table(heads,body);
+ $('#addMaster')?.addEventListener('click',()=>masterForm(key));
+ if(isAdmin()){
+  v.querySelectorAll('[data-edit-event]').forEach(b=>b.onclick=()=>{const record=data.find(x=>x.id===b.dataset.editEvent);if(record)masterForm('events',record)});
+  v.querySelectorAll('[data-delete-event]').forEach(b=>b.onclick=async()=>{
+   const record=data.find(x=>x.id===b.dataset.deleteEvent);if(!record||!confirm('Remove event "'+record.name+'"? This cannot be undone.'))return;
+   b.disabled=true;const {error}=await db.from('events').delete().eq('id',record.id).eq('org_id',orgId);
+   if(error){alert('Event could not be removed. It may be linked to existing transactions. Details: '+error.message);b.disabled=false;return}
+   await loadAll();render();
+  });
+ }
+ return;
+}
 if(page==='User Accounts'){employeePage(v);return}if(page==='WhatsApp Reports'){whatsappReportsPage(v);return}if(page==='Reports'){const a=rows.transactions.filter(t=>t.status==='approved');const inc=a.filter(t=>t.transaction_type==='Income').reduce((s,t)=>s+Number(t.amount),0),out=a.filter(t=>t.transaction_type==='Expense').reduce((s,t)=>s+Number(t.amount),0);const today=new Date();const monthStart=new Date(today.getFullYear(),today.getMonth(),1).toISOString().slice(0,10);const todayText=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);v.innerHTML=`<div class="page-head"><h1>Reports & analytics</h1><button class="btn soft" id="csv">Export transactions CSV</button></div><div class="panel"><h2>Financial report PDF</h2><p class="muted">Choose a date range. TYAARA will calculate totals from your visible transactions and create a PDF on this device.</p><div class="form-grid"><div class="field"><label>From date</label><input id="pdfFrom" type="date" value="${monthStart}"></div><div class="field"><label>To date</label><input id="pdfTo" type="date" value="${todayText}"></div></div><div class="actions"><button class="btn gold" id="makePdf">Create PDF &amp; Share</button><button class="btn soft" id="sendPdfWhatsApp">Create PDF &amp; Open WhatsApp</button>${isAdmin()?'<button class="btn soft" id="waFromReports">WhatsApp report</button>':''}</div><div id="pdfMsg"></div></div><div class="grid">${stat('Total approved income',money(inc))}${stat('Total approved expense',money(out))}${stat('Net',money(inc-out))}${stat('Pending',rows.transactions.filter(t=>t.status==='pending').length)}</div><div class="notice">Reports include only records visible to your account. Only approved transactions affect financial totals.</div>`;$('#csv').onclick=exportCsv;$('#makePdf').onclick=()=>generateFinancialPDF('share');$('#sendPdfWhatsApp').onclick=startWhatsAppPdfFlow;$('#waFromReports')?.addEventListener('click',()=>{page='WhatsApp Reports';render()})}}
 function transactionForm(){
  const f=$('#formArea');
@@ -123,7 +151,32 @@ function transactionForm(){
   await loadAll();page='Transactions';render();
  };
 }
-function masterForm(key,record=null){const labels={events:['Event name','Event date','Description'],vendors:['Vendor name','Phone','Agreed amount'],workers:['Worker name','Phone','Wage amount']};const f=$('#formArea'),editing=!!record;const amountName=key==='vendors'?'agreed_amount':'wage_amount';f.innerHTML=`<div class="panel"><h2>${editing?'Edit':'Add'} ${key.slice(0,-1)}</h2><form id="masterForm"><div class="form-grid"><div class="field"><label>${labels[key][0]}</label><input name="name" required value="${esc(record?.name||'')}"></div><div class="field"><label>${labels[key][1]}</label><input name="${key==='events'?'event_date':'phone'}" ${key==='events'?'type="date"':'type="tel"'} value="${esc(key==='events'?(record?.event_date||''):(record?.phone||''))}"></div><div class="field wide"><label>${labels[key][2]}</label><input name="${key==='events'?'description':amountName}" ${key==='events'?'':'type="number" min="0" step="0.01"'} value="${esc(key==='events'?(record?.description||''):(record?.[amountName]??''))}"></div></div><div class="actions"><button class="btn gold">${editing?'Save changes':'Save'}</button><button class="btn soft" type="button" id="cancelMaster">Cancel</button></div><div id="masterMsg"></div></form></div>`;$('#cancelMaster').onclick=()=>f.innerHTML='';$('#masterForm').onsubmit=async e=>{e.preventDefault();const fd=new FormData(e.target),payload={name:String(fd.get('name')).trim()};if(key==='events'){payload.event_date=fd.get('event_date')||null;payload.description=fd.get('description')}else{payload.phone=fd.get('phone');payload[amountName]=Number(fd.get(amountName)||0)}const button=e.target.querySelector('button[type="submit"],button:not([type])');button.disabled=true;const query=editing?db.from(key).update(payload).eq('id',record.id).eq('org_id',orgId):db.from(key).insert({...payload,org_id:orgId,created_by:user.id});const {error}=await query;if(error){$('#masterMsg').innerHTML=msg(error.message);button.disabled=false;return}await loadAll();render()}}
+function masterForm(key,record=null){
+ const labels={events:['Event name','Event date','Description'],vendors:['Vendor name','Phone','Agreed amount'],workers:['Worker name','Phone','Wage amount']};
+ if(key==='events'&&record&&!isAdmin()){alert('Only admins can edit events.');return}
+ if(!isAdmin()&&!can(key,record?'edit':'add')){alert('You do not have permission to '+(record?'edit':'add')+' this record.');return}
+ const f=$('#formArea'),editing=!!record,amountName=key==='vendors'?'agreed_amount':'wage_amount';
+ f.innerHTML=`<div class="panel"><h2>${editing?'Edit':'Add'} ${key.slice(0,-1)}</h2><form id="masterForm">
+ <div class="form-grid"><div class="field"><label>${labels[key][0]}</label><input name="name" required maxlength="120" value="${esc(record?.name||'')}"></div>
+ <div class="field"><label>${labels[key][1]}</label><input name="${key==='events'?'event_date':'phone'}" ${key==='events'?'type="date"':'type="tel"'} value="${esc(key==='events'?(record?.event_date||''):(record?.phone||''))}"></div>
+ <div class="field wide"><label>${labels[key][2]}</label><input name="${key==='events'?'description':amountName}" ${key==='events'?'':'type="number" min="0" step="0.01"'} value="${esc(key==='events'?(record?.description||''):(record?.[amountName]??''))}"></div></div>
+ <div class="actions"><button type="submit" class="btn gold">${editing?'Save changes':'Save'}</button><button class="btn soft" type="button" id="cancelMaster">Cancel</button></div><div id="masterMsg"></div></form></div>`;
+ $('#cancelMaster').onclick=()=>f.innerHTML='';
+ $('#masterForm').onsubmit=async e=>{
+  e.preventDefault();if(key==='events'&&editing&&!isAdmin()){ $('#masterMsg').innerHTML=msg('Only admins can edit events.');return}
+  const fd=new FormData(e.currentTarget),payload={name:String(fd.get('name')||'').trim()};
+  if(!payload.name){$('#masterMsg').innerHTML=msg('Enter a name.');return}
+  if(key==='events'){payload.event_date=fd.get('event_date')||null;payload.description=String(fd.get('description')||'').trim()}
+  else{payload.phone=String(fd.get('phone')||'').trim();payload[amountName]=Number(fd.get(amountName)||0);if(!Number.isFinite(payload[amountName])||payload[amountName]<0){$('#masterMsg').innerHTML=msg('Enter a valid amount.');return}}
+  const button=e.currentTarget.querySelector('button[type="submit"]');button.disabled=true;button.textContent=editing?'Saving…':'Adding…';
+  try{
+   const query=editing?db.from(key).update(payload).eq('id',record.id).eq('org_id',orgId):db.from(key).insert({...payload,org_id:orgId,created_by:user.id});
+   const {error}=await query;
+   if(error){$('#masterMsg').innerHTML=msg((editing?'Update':'Create')+' failed: '+error.message);button.disabled=false;button.textContent=editing?'Save changes':'Save';return}
+   await loadAll();render();
+  }catch(error){$('#masterMsg').innerHTML=msg(error?.message||'The record could not be saved.');button.disabled=false;button.textContent=editing?'Save changes':'Save'}
+ };
+}
 async function invokeAdminEdit(body){
  let sessionResult=await db.auth.getSession();
  let session=sessionResult.data?.session||null;
@@ -249,9 +302,15 @@ async function employeePage(v){
   permissions.financial_visibility=accountType==='admin'?'full':String(fd.get('financial_visibility')||'none');
   const button=e.target.querySelector('button[type="submit"]');button.disabled=true;button.textContent='Creating…';
   try{
-   const {data:sessionData,error:sessionError}=await db.auth.getSession();
-   const accessToken=sessionData?.session?.access_token;
-   if(sessionError||!accessToken)throw new Error('Your TYAARA session has expired. Sign out and sign in again, then retry.');
+   let sessionResult=await db.auth.getSession();
+   let activeSession=sessionResult.data?.session||null;
+   const needsRefresh=!activeSession?.access_token||!activeSession.expires_at||activeSession.expires_at*1000<Date.now()+90000;
+   if(needsRefresh){
+    const refreshed=await db.auth.refreshSession();
+    if(refreshed.error||!refreshed.data?.session)throw new Error('Your TYAARA admin session could not be refreshed. Sign out and sign in again, then retry.');
+    activeSession=refreshed.data.session;
+   }
+   const accessToken=activeSession.access_token;
    const {data:created,error:createError}=await db.functions.invoke('create-tyaara-user',{headers:{Authorization:'Bearer '+accessToken},body:{org_id:orgId,username:String(fd.get('username')).trim().toUpperCase(),password:String(fd.get('password')),display_name:String(fd.get('display_name')).trim(),account_type:accountType,permissions}});
    if(createError)throw createError;if(created&&created.error)throw new Error(created.error);
    alert('Account created. Share the User ID and password securely.');await employeePage(v);
