@@ -7,7 +7,7 @@ create index if not exists transactions_org_worker_date_idx
 
 create table if not exists public.worker_fund_allocations (
   id uuid primary key default gen_random_uuid(),
-  org_id uuid not null references public.organizations(id) on delete cascade,
+  org_id uuid not null,
   worker_id uuid not null references public.workers(id) on delete cascade,
   allocated_amount numeric(14,2) not null default 0 check (allocated_amount >= 0),
   created_by uuid null references auth.users(id) on delete set null,
