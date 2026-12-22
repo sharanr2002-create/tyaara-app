@@ -24,7 +24,7 @@ function clearSessionWorkspace(){
 async function boot(){
  const epoch=++sessionEpoch;
  user=null;membership=null;orgId=null;page='Dashboard';pageHistory.length=0;
- rows={events:[],vendors:[],workers:[],transactions:[],memberships:[]};pendingWhatsAppPdfFile=null;
+ rows={events:[],vendors:[],workers:[],transactions:[],memberships:[],workerFunds:[]};pendingWhatsAppPdfFile=null;
  try{
   const sessionResult=await withTimeout(db.auth.getSession(),'Session check');
   if(epoch!==sessionEpoch)return;
