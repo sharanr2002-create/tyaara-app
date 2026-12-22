@@ -130,7 +130,27 @@ dashCard('','◇','Events',rows.events.length)+dashCard('','▣','Vendors',rows.
 '<section class="dash-panel recent-panel"><div class="dash-panel-heading"><div><h2>Recent transactions</h2><p>Latest activity across your visible records.</p></div><button class="btn soft" id="dashAllTransactions">View all</button></div>'+(recent?'<div class="dash-table-wrap"><table><thead><tr><th>Date</th><th>Type</th><th>Payee</th><th>Amount</th><th>Status</th></tr></thead><tbody>'+recent+'</tbody></table></div>':'<div class="empty">No transactions yet</div>')+'</section>';
 $('#makePdf').onclick=()=>generateFinancialPDF('share');$('#sendPdfWhatsApp').onclick=startWhatsAppPdfFlow;
 $('#waFromDashboard')?.addEventListener('click',()=>{page='WhatsApp Reports';render()});$('#goReports').onclick=()=>{page='Reports';render()};$('#dashAllTransactions').onclick=()=>{page='Transactions';render()};return}
-if(page==='Transactions'){const adminEdit=isAdmin();const headers=['Date','Type','Payee','Category','Amount','Mode','Event','Status'];if(adminEdit)headers.push('Action');const body=rows.transactions.map(t=>`<tr><td>${esc(t.transaction_date)}</td><td>${esc(t.transaction_type)}</td><td>${esc(t.payee)}</td><td>${esc(t.category)}</td><td>${money(t.amount)}</td><td>${esc(t.payment_mode)}</td><td>${esc(rows.events.find(e=>e.id===t.event_id)?.name||'—')}</td><td><span class="tag ${t.status}">${t.status}</span></td>${adminEdit?`<td><button type="button" class="btn soft" data-edit-txn="${esc(t.id)}">Edit</button></td>`:''}</tr>`).join('');v.innerHTML=`<div class="page-head"><h1>Transactions</h1>${can('transactions','add')?'<button class="btn gold" id="addTxn">+ Add transaction</button>':''}</div><div id="formArea"></div>${table(headers,body)}`;$('#addTxn')?.addEventListener('click',transactionForm);if(adminEdit)v.querySelectorAll('[data-edit-txn]').forEach(b=>b.addEventListener('click',()=>{const record=rows.transactions.find(t=>t.id===b.dataset.editTxn);if(record)transactionEditForm(record)}));return}
+if(page==='Transactions'){
+ const adminEdit=isAdmin();
+ const headers=['Date','Type','Payee','Category','Amount','Mode','Event','Status'];if(adminEdit)headers.push('Action');
+ const grouped={};
+ rows.transactions.forEach(t=>{const key=String(t.transaction_date||'').slice(0,7)||'undated';(grouped[key]??=[]).push(t)});
+ const monthKeys=Object.keys(grouped).sort((a,b)=>b.localeCompare(a));
+ const body=monthKeys.map(key=>{
+  const items=grouped[key];
+  const approved=items.filter(t=>t.status==='approved');
+  const income=approved.filter(t=>String(t.transaction_type||'').toLowerCase()==='income').reduce((sum,t)=>sum+(Number(t.amount)||0),0);
+  const expense=approved.filter(t=>String(t.transaction_type||'').toLowerCase()==='expense').reduce((sum,t)=>sum+(Number(t.amount)||0),0);
+  const monthLabel=key==='undated'?'Date not set':new Date(Number(key.slice(0,4)),Number(key.slice(5,7))-1,1).toLocaleDateString('en-IN',{month:'long',year:'numeric'});
+  const heading='<tr class="transaction-month-row"><td colspan="'+headers.length+'"><div class="transaction-month-heading"><strong>'+esc(monthLabel)+'</strong><span class="transaction-month-totals"><span class="month-income">Income: '+money(income)+'</span><span class="month-expense">Expenses: '+money(expense)+'</span></span></div></td></tr>';
+  const records=items.map(t=>`<tr><td>${esc(t.transaction_date)}</td><td>${esc(t.transaction_type)}</td><td>${esc(t.payee)}</td><td>${esc(t.category)}</td><td>${money(t.amount)}</td><td>${esc(t.payment_mode)}</td><td>${esc(rows.events.find(e=>e.id===t.event_id)?.name||'—')}</td><td><span class="tag ${t.status}">${t.status}</span></td>${adminEdit?`<td><button type="button" class="btn soft" data-edit-txn="${esc(t.id)}">Edit</button></td>`:''}</tr>`).join('');
+  return heading+records;
+ }).join('');
+ v.innerHTML=`<div class="page-head"><h1>Transactions</h1>${can('transactions','add')?'<button class="btn gold" id="addTxn">+ Add transaction</button>':''}</div><div id="formArea"></div>${table(headers,body||'<tr><td colspan="'+headers.length+'">No transactions yet</td></tr>')}`;
+ $('#addTxn')?.addEventListener('click',transactionForm);
+ if(adminEdit)v.querySelectorAll('[data-edit-txn]').forEach(b=>b.addEventListener('click',()=>{const record=rows.transactions.find(t=>t.id===b.dataset.editTxn);if(record)transactionEditForm(record)}));
+ return
+}
 if(page==='Approvals'){v.innerHTML=`<div class="page-head"><h1>Approval queue</h1></div>${table(['Date','Type','Payee','Category','Amount','Submitted by','Action'],rows.transactions.filter(t=>t.status==='pending').map(t=>`<tr><td>${esc(t.transaction_date)}</td><td>${esc(t.transaction_type)}</td><td>${esc(t.payee)}</td><td>${esc(t.category)}</td><td>${money(t.amount)}</td><td>${esc(t.created_by)}</td><td><div class="actions"><button class="btn" data-approve="${t.id}">Approve</button><button class="btn danger" data-reject="${t.id}">Reject</button></div></td></tr>`).join(''))}`;document.querySelectorAll('[data-approve]').forEach(b=>b.onclick=()=>decide(b.dataset.approve,'approved'));document.querySelectorAll('[data-reject]').forEach(b=>b.onclick=()=>decide(b.dataset.reject,'rejected'));return}
 if(['Events','Vendors','Workers'].includes(page)){
  const key=page.toLowerCase(),allowed=can(key,'add'),editable=key==='events'?isAdmin():can(key,'edit'),deletable=key==='events'?isAdmin():(isAdmin()||perm(key)==='full'),data=rows[key];
