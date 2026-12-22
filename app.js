@@ -17,7 +17,7 @@ async function boot(){
   const sessionResult=await withTimeout(db.auth.getSession(),'Session check');
   user=sessionResult.data?.session?.user||null;
   if(!user){loginView();return}
-  const result=await withTimeout(db.from('org_memberships').select('id,org_id,user_id,display_name,role,active,permissions').eq('user_id',user.id).eq('active',true).limit(1).maybeSingle(),'Workspace access check');
+  const result=await withTimeout(db.from('org_memberships').select('id,org_id,user_id,username,display_name,role,active,permissions').eq('user_id',user.id).eq('active',true).limit(1).maybeSingle(),'Workspace access check');
   if(result.error||!result.data){await db.auth.signOut();loginView(result.error?.message||'No active TYAARA membership was found. Ask the administrator to add your membership.');return}
   membership=result.data;orgId=result.data.org_id;
   await withTimeout(loadAll(),'Workspace data loading',20000);
@@ -129,14 +129,28 @@ function transactionEditForm(record){
  const area=$('#formArea');if(!area)return;
  let verifiedCredentials=null;
  const clear=()=>{if(verifiedCredentials)verifiedCredentials.password='';verifiedCredentials=null};
- area.innerHTML=`<div class="panel"><h2>Admin verification required</h2><p class="muted">Enter the same admin User ID and password you use to sign in to TYAARA. Editing is available only to the currently signed-in admin.</p><form id="txnAdminVerify"><div class="form-grid"><div class="field"><label>Admin User ID</label><input name="username" autocomplete="username" autocapitalize="characters" required></div><div class="field"><label>Admin password</label><input name="password" type="password" autocomplete="current-password" required></div></div><div class="actions"><button class="btn gold" type="submit">Verify & Continue</button><button class="btn soft" type="button" id="cancelTxnEdit">Cancel</button></div><div id="txnEditMsg"></div></form></div>`;
+ area.innerHTML=`<div class="panel"><h2>Admin verification required</h2><p class="muted">Enter the same admin User ID and password you use to sign in to TYAARA. Editing is available only to the currently signed-in admin.</p><form id="txnAdminVerify"><div class="form-grid"><div class="field"><label>Admin User ID</label><input name="username" autocomplete="username" autocapitalize="characters" value="${esc(membership?.username||"")}" required></div><div class="field"><label>Admin password</label><input name="password" type="password" autocomplete="current-password" required></div></div><div class="actions"><button class="btn gold" type="submit">Verify & Continue</button><button class="btn soft" type="button" id="cancelTxnEdit">Cancel</button></div><div id="txnEditMsg"></div></form></div>`;
  $('#cancelTxnEdit').onclick=()=>{clear();area.innerHTML=''};
  $('#txnAdminVerify').onsubmit=async e=>{
   e.preventDefault();const fd=new FormData(e.currentTarget),username=String(fd.get('username')||'').trim().toUpperCase(),password=String(fd.get('password')||''),button=e.currentTarget.querySelector('button[type="submit"]'),msgBox=$('#txnEditMsg');
   if(!isAdmin()){msgBox.innerHTML=msg('Your admin session is no longer active. Sign in again.');return}
   button.disabled=true;button.textContent='Verifying…';
-  const {data,error}=await db.functions.invoke('admin-edit-transaction',{body:{mode:'verify',org_id:orgId,username,password}});
-  if(error||!data?.verified){msgBox.innerHTML=msg(data?.error||error?.message||'Admin verification failed.');button.disabled=false;button.textContent='Verify & Continue';return}
+  let verifyResult;
+  try {
+   verifyResult=await db.functions.invoke('admin-edit-transaction',{body:{mode:'verify',org_id:orgId,username,password}});
+  } catch(invokeError) {
+   verifyResult={error:invokeError};
+  }
+  const {data,error}=verifyResult||{};
+  let serverMessage=data?.error||'';
+  if(error?.context&&typeof error.context.clone==='function'){
+   try{const payload=await error.context.clone().json();serverMessage=payload?.error||payload?.message||serverMessage}
+   catch{try{serverMessage=await error.context.clone().text()||serverMessage}catch{}}
+  }
+  if(error||!data?.verified){
+   msgBox.innerHTML=msg(serverMessage||error?.message||'Admin verification failed. Please check the admin User ID and password.');
+   button.disabled=false;button.textContent='Verify & Continue';return
+  }
   verifiedCredentials={username,password};showEditor();
  };
  function showEditor(){
