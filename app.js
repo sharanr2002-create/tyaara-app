@@ -472,14 +472,14 @@ async function resetMemberCredentials(member,v,username,password){
  if(!isAdmin()||!member)return;
  const cleanUsername=String(username||'').trim().toUpperCase();
  if(!/^[A-Z0-9_-]{3,40}$/.test(cleanUsername)){alert('User ID must be 3–40 characters using letters, numbers, underscore or hyphen.');return}
- if(typeof password!=='string'||password.length<8){alert('Enter a new password with at least 8 characters.');return}
+ if(password && password.length<8){alert('If changing the password, enter at least 8 characters. Leave it blank to change only the User ID.');return}
  const adminUsername=prompt('Confirm with your admin User ID:');if(adminUsername===null)return;
  const adminPassword=prompt('Enter your admin password to authorize this change:');if(adminPassword===null)return;
  const sessionResult=await db.auth.getSession(),session=sessionResult.data?.session;if(!session?.access_token){alert('Your admin session expired. Sign in again.');return}
  const response=await fetch(SUPABASE_URL+'/functions/v1/admin-reset-tyaara-user',{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json','apikey':SUPABASE_PUBLISHABLE_KEY,'Authorization':'Bearer '+session.access_token},body:JSON.stringify({org_id:orgId,member_id:member.id,new_username:cleanUsername,new_password:password,admin_username:String(adminUsername).trim().toUpperCase(),admin_password:adminPassword})});
  let result={};try{result=await response.json()}catch{}
  if(!response.ok||!result.success){alert(result.error||'Could not reset account credentials.');return}
- alert('User ID and password updated successfully.');await employeePage(v);
+ alert(password?'User ID and password updated successfully.':'User ID updated successfully.');await employeePage(v);
 }
 async function employeePage(v){
  const result=await db.from('org_memberships').select('id,user_id,username,display_name,role,active,permissions,created_at').eq('org_id',orgId).order('created_at');
@@ -558,7 +558,7 @@ async function employeePage(v){
  const settingsPanel=$('#accountSettingsPanel'),settingsSelect=$('#settingsMemberSelect'),settingsContent=$('#selectedAccountSettings');
  $('#openAccountSettings').onclick=()=>{settingsPanel.hidden=!settingsPanel.hidden};
  settingsSelect.onchange=()=>{const member=data.find(m=>m.id===settingsSelect.value);if(!member){settingsContent.textContent='Choose an account to manage its login credentials.';return}
- settingsContent.innerHTML='<div class="account-credential-row"><span class="muted">Current User ID</span><strong>'+esc(member.username||'Not set')+'</strong></div><div class="field"><label>New User ID</label><input id="settingsNewLoginId" value="'+esc(member.username||'')+'" autocomplete="off"></div><div class="field"><label>New password</label><div class="password-reveal-row"><input id="settingsNewLoginPassword" type="password" minlength="8" placeholder="Enter new password"><button class="btn soft" type="button" id="settingsShowPassword">Show</button></div><small class="muted">The existing password cannot be displayed. Enter a new password to replace it.</small></div><button class="btn gold" type="button" id="settingsSaveCredentials">Save new User ID &amp; Password</button>';
+ settingsContent.innerHTML='<div class="account-credential-row"><span class="muted">Current User ID</span><strong>'+esc(member.username||'Not set')+'</strong></div><div class="field"><label>New User ID</label><input id="settingsNewLoginId" value="'+esc(member.username||'')+'" autocomplete="off"></div><div class="field"><label>New password (optional)</label><div class="password-reveal-row"><input id="settingsNewLoginPassword" type="password" minlength="8" placeholder="Leave blank to keep current password"><button class="btn soft" type="button" id="settingsShowPassword">Show</button></div><small class="muted">The existing password cannot be displayed. Leave this blank to keep the current password, or enter at least 8 characters to change it.</small></div><button class="btn gold" type="button" id="settingsSaveCredentials">Save User ID / Password</button>';
  $('#settingsShowPassword').onclick=()=>{const input=$('#settingsNewLoginPassword');input.type=input.type==='password'?'text':'password';$('#settingsShowPassword').textContent=input.type==='password'?'Show':'Hide'};
  $('#settingsSaveCredentials').onclick=()=>resetMemberCredentials(member,v,$('#settingsNewLoginId').value,$('#settingsNewLoginPassword').value);
  };
