@@ -468,18 +468,19 @@ function transactionEditForm(record){
  }
 }
 async function decide(id,status){if(!confirm(`${status==='approved'?'Approve':'Reject'} this transaction?`))return;const patch=status==='approved'?{status,approved_by:user.id,approved_at:new Date().toISOString()}:{status,rejected_by:user.id,rejected_at:new Date().toISOString()};const {error}=await db.from('transactions').update(patch).eq('id',id).eq('status','pending');if(error){alert(error.message);return}await loadAll();render()}
-async function resetMemberCredentials(member,v,username,password){
+async function resetMemberCredentials(member,v,username,password,displayName){
  if(!isAdmin()||!member)return;
  const cleanUsername=String(username||'').trim().toUpperCase();
  if(!/^[A-Z0-9_-]{3,40}$/.test(cleanUsername)){alert('User ID must be 3–40 characters using letters, numbers, underscore or hyphen.');return}
  if(password && password.length<8){alert('If changing the password, enter at least 8 characters. Leave it blank to change only the User ID.');return}
+ const cleanDisplayName=String(displayName||'').trim();if(!cleanDisplayName||cleanDisplayName.length>80){alert('Enter a display name between 1 and 80 characters.');return}
  const adminUsername=prompt('Confirm with your admin User ID:');if(adminUsername===null)return;
  const adminPassword=prompt('Enter your admin password to authorize this change:');if(adminPassword===null)return;
  const sessionResult=await db.auth.getSession(),session=sessionResult.data?.session;if(!session?.access_token){alert('Your admin session expired. Sign in again.');return}
- const response=await fetch(SUPABASE_URL+'/functions/v1/admin-reset-tyaara-user',{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json','apikey':SUPABASE_PUBLISHABLE_KEY,'Authorization':'Bearer '+session.access_token},body:JSON.stringify({org_id:orgId,member_id:member.id,new_username:cleanUsername,new_password:password,admin_username:String(adminUsername).trim().toUpperCase(),admin_password:adminPassword})});
+ const response=await fetch(SUPABASE_URL+'/functions/v1/admin-reset-tyaara-user',{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json','apikey':SUPABASE_PUBLISHABLE_KEY,'Authorization':'Bearer '+session.access_token},body:JSON.stringify({org_id:orgId,member_id:member.id,new_username:cleanUsername,new_password:password,new_display_name:cleanDisplayName,admin_username:String(adminUsername).trim().toUpperCase(),admin_password:adminPassword})});
  let result={};try{result=await response.json()}catch{}
  if(!response.ok||!result.success){alert(result.error||'Could not reset account credentials.');return}
- alert(password?'User ID and password updated successfully.':'User ID updated successfully.');await employeePage(v);
+ alert('Account name and User ID updated successfully.'+(password?' Password updated too.':''));await employeePage(v);
 }
 async function employeePage(v){
  const result=await db.from('org_memberships').select('id,user_id,username,display_name,role,active,permissions,created_at').eq('org_id',orgId).order('created_at');
@@ -558,9 +559,9 @@ async function employeePage(v){
  const settingsPanel=$('#accountSettingsPanel'),settingsSelect=$('#settingsMemberSelect'),settingsContent=$('#selectedAccountSettings');
  $('#openAccountSettings').onclick=()=>{settingsPanel.hidden=!settingsPanel.hidden};
  settingsSelect.onchange=()=>{const member=data.find(m=>m.id===settingsSelect.value);if(!member){settingsContent.textContent='Choose an account to manage its login credentials.';return}
- settingsContent.innerHTML='<div class="account-credential-row"><span class="muted">Current User ID</span><strong>'+esc(member.username||'Not set')+'</strong></div><div class="field"><label>New User ID</label><input id="settingsNewLoginId" value="'+esc(member.username||'')+'" autocomplete="off"></div><div class="field"><label>New password (optional)</label><div class="password-reveal-row"><input id="settingsNewLoginPassword" type="password" minlength="8" placeholder="Leave blank to keep current password"><button class="btn soft" type="button" id="settingsShowPassword">Show</button></div><small class="muted">The existing password cannot be displayed. Leave this blank to keep the current password, or enter at least 8 characters to change it.</small></div><button class="btn gold" type="button" id="settingsSaveCredentials">Save User ID / Password</button>';
+ settingsContent.innerHTML='<div class="field"><label>Display name (shown in Existing accounts)</label><input id="settingsNewDisplayName" maxlength="80" value="'+esc(member.display_name||'')+'"></div><div class="account-credential-row"><span class="muted">Current User ID</span><strong>'+esc(member.username||'Not set')+'</strong></div><div class="field"><label>New User ID</label><input id="settingsNewLoginId" value="'+esc(member.username||'')+'" autocomplete="off"></div><div class="field"><label>New password (optional)</label><div class="password-reveal-row"><input id="settingsNewLoginPassword" type="password" minlength="8" placeholder="Leave blank to keep current password"><button class="btn soft" type="button" id="settingsShowPassword">Show</button></div><small class="muted">The existing password cannot be displayed. Leave this blank to keep the current password, or enter at least 8 characters to change it.</small></div><button class="btn gold" type="button" id="settingsSaveCredentials">Save User ID / Password</button>';
  $('#settingsShowPassword').onclick=()=>{const input=$('#settingsNewLoginPassword');input.type=input.type==='password'?'text':'password';$('#settingsShowPassword').textContent=input.type==='password'?'Show':'Hide'};
- $('#settingsSaveCredentials').onclick=()=>resetMemberCredentials(member,v,$('#settingsNewLoginId').value,$('#settingsNewLoginPassword').value);
+ $('#settingsSaveCredentials').onclick=()=>resetMemberCredentials(member,v,$('#settingsNewLoginId').value,$('#settingsNewLoginPassword').value,$('#settingsNewDisplayName').value);
  };
  v.querySelectorAll('[data-active]').forEach(button=>button.onclick=async()=>{
   const {error:updateError}=await db.from('org_memberships').update({active:button.dataset.value==='true'}).eq('id',button.dataset.active);
