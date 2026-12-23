@@ -676,11 +676,20 @@ async function generateFinancialPDF(mode='share',recipient=null,chatWindow=null)
    await new Promise((resolve,reject)=>{const urls=['https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js','https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js'];let i=0;const load=()=>{if(i>=urls.length){reject(new Error('PDF library could not load. Check internet access and reload TYAARA.'));return}const s=document.createElement('script');s.src=urls[i++];s.onload=()=>window.jspdf?.jsPDF?resolve():load();s.onerror=load;document.head.appendChild(s)};load()});
   }
   const {jsPDF}=window.jspdf,doc=new jsPDF({unit:'mm',format:'a4'});
-  const selected=rows.transactions.filter(t=>String(t.transaction_date||'')>=from&&String(t.transaction_date||'')<=to);
-  const approved=selected.filter(t=>t.status==='approved');
-  const income=approved.filter(t=>t.transaction_type==='Income').reduce((s,t)=>s+Number(t.amount||0),0);
-  const expense=approved.filter(t=>t.transaction_type==='Expense').reduce((s,t)=>s+Number(t.amount||0),0);
-  const pending=selected.filter(t=>t.status==='pending');
+  // Fetch current organisation transactions at PDF time; cached dashboard rows may be stale.
+  if(!orgId)throw new Error('Your TYAARA organisation session is missing. Sign out and sign in again.');
+  const {data:latestTransactions,error:transactionFetchError}=await db.from('transactions')
+   .select('*').eq('org_id',orgId).order('transaction_date',{ascending:false});
+  if(transactionFetchError)throw new Error('Could not load transactions for the PDF: '+transactionFetchError.message);
+  rows.transactions=Array.isArray(latestTransactions)?latestTransactions:[];
+  const selected=rows.transactions.filter(t=>{
+   const transactionDay=String(t.transaction_date||'').slice(0,10);
+   return transactionDay>=from&&transactionDay<=to;
+  });
+  const approved=selected.filter(t=>String(t.status||'').toLowerCase()==='approved');
+  const income=approved.filter(t=>String(t.transaction_type||'').toLowerCase()==='income').reduce((s,t)=>s+Number(t.amount||0),0);
+  const expense=approved.filter(t=>String(t.transaction_type||'').toLowerCase()==='expense').reduce((s,t)=>s+Number(t.amount||0),0);
+  const pending=selected.filter(t=>String(t.status||'').toLowerCase()==='pending');
   const fmt=n=>'INR '+Number(n||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
   doc.setFont('helvetica','bold');doc.setFontSize(20);doc.text('TYAARA',15,20);
   doc.setFontSize(14);doc.text('Financial Summary',15,30);
@@ -725,4 +734,4 @@ async function generateFinancialPDF(mode='share',recipient=null,chatWindow=null)
 }
 
 function exportCsv(){const fields=['transaction_date','transaction_type','payee','category','amount','payment_mode','description','status'];const lines=[fields.join(','),...rows.transactions.map(r=>fields.map(k=>'"'+String(r[k]??'').replace(/"/g,'""')+'"').join(','))];const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([lines.join('\n')],{type:'text/csv'}));a.download='tyaara-transactions.csv';a.click();URL.revokeObjectURL(a.href)}
-if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=83',{updateViaCache:'none'}).catch(()=>{}));boot();
+if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=84',{updateViaCache:'none'}).catch(()=>{}));boot();
