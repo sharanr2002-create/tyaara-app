@@ -1,7 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-<rect width="512" height="512" rx="112" fill="#101b2b"/>
-<path d="M92 145h328v46H92z" fill="#d6b15e"/>
-<path d="M118 210h276v30H118z" fill="#fff" opacity=".9"/>
-<text x="256" y="355" text-anchor="middle" font-family="Arial,sans-serif" font-size="142" font-weight="700" fill="#fff">T</text>
-<circle cx="388" cy="378" r="35" fill="#d6b15e"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+<title id="title">TYAARA finance and accounts</title><desc id="desc">Gold TYAARA monogram with people, ledger and rising finance bars on navy.</desc>
+<defs><linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffe9a2"/><stop offset=".48" stop-color="#d6ad52"/><stop offset="1" stop-color="#a87927"/></linearGradient><linearGradient id="navy" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#18385f"/><stop offset="1" stop-color="#08172b"/></linearGradient></defs>
+<rect width="512" height="512" rx="112" fill="url(#navy)"/><rect x="13" y="13" width="486" height="486" rx="101" fill="none" stroke="#d6ad52" stroke-opacity=".55" stroke-width="5"/>
+<path d="M256 61c-22 20-30 40-23 59 7-12 15-20 23-25 8 5 16 13 23 25 7-19-1-39-23-59Z" fill="none" stroke="url(#gold)" stroke-width="9" stroke-linejoin="round"/>
+<path d="M170 145h172v28h-69v155h-34V173h-69z" fill="url(#gold)"/>
+<path d="M363 194v-38h28v38m-28 0h28m-69 0v-25h26v25" fill="none" stroke="url(#gold)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="326" y="215" width="104" height="112" rx="13" fill="none" stroke="url(#gold)" stroke-width="10"/>
+<path d="M345 244h66M346 267h12m19 0h12m19 0h8m-70 24h12m19 0h12m19 0h8m-70 24h12m19 0h12m19 0h8" stroke="url(#gold)" stroke-width="9" stroke-linecap="round"/>
+<circle cx="145" cy="270" r="22" fill="url(#gold)"/><circle cx="210" cy="252" r="27" fill="url(#gold)"/><circle cx="276" cy="270" r="22" fill="url(#gold)"/>
+<path d="M108 335c3-34 20-49 37-49s34 15 37 49zm59 0c3-43 20-64 43-64s40 21 43 64zm59 0c3-34 20-49 37-49s34 15 37 49z" fill="url(#gold)"/>
+<path d="M75 365c88 31 274 31 362-1" fill="none" stroke="url(#gold)" stroke-width="10" stroke-linecap="round"/>
+<text x="256" y="440" text-anchor="middle" font-family="Georgia,serif" font-size="53" font-weight="bold" letter-spacing="5" fill="#f5d27c">TYAARA</text>
 </svg>
