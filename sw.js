@@ -1,4 +1,4 @@
-const CACHE='tyaara-app-v84';
+const CACHE='tyaara-app-v85';
 const SHELL=['./','./index.html','./styles.css','./app.js','./manifest.webmanifest','./icon.svg'];
 self.addEventListener('install',event=>event.waitUntil((async()=>{const cache=await caches.open(CACHE);await cache.addAll(SHELL);await self.skipWaiting();})()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{const keys=await caches.keys();await Promise.all(keys.filter(key=>(key.startsWith('tyaara-shell-')||key.startsWith('tyaara-app-v'))&&key!==CACHE).map(key=>caches.delete(key)));await self.clients.claim();})()));
