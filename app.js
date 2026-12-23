@@ -515,6 +515,7 @@ async function employeePage(v){
   }
 
   if(m.role!=='admin')html+='<div class="actions" style="margin-top:12px"><button class="btn soft" data-active="'+m.id+'" data-value="'+(!m.active)+'">'+(m.active?'Deactivate':'Activate')+'</button></div>';
+  if(m.user_id!==user?.id)html+='<div class="actions" style="margin-top:10px"><button class="btn danger" type="button" data-delete-account="'+m.id+'">Permanently remove account</button></div>';
   html+='</div>';
  }
  html+='</div>';v.innerHTML=html;
@@ -549,6 +550,18 @@ async function employeePage(v){
    button.disabled=false;button.textContent='Create account';
   }
  };
+ v.querySelectorAll('[data-delete-account]').forEach(button=>button.onclick=()=>{
+  const target=data.find(m=>m.id===button.dataset.deleteAccount);if(!target)return;
+  const existing=$('#deleteAccountPanel');if(existing)existing.remove();
+  const panel=document.createElement('div');panel.id='deleteAccountPanel';panel.className='panel';panel.innerHTML='<h2>Permanently remove account</h2><p class="muted">This permanently deletes '+esc(target.display_name)+' ('+esc(target.username||'no User ID')+') and removes their login. This cannot be undone.</p><div class="notice">Confirm with an active admin User ID and password. The credentials must belong to your current signed-in admin account.</div><form id="deleteAccountForm"><div class="field"><label>Admin User ID</label><input name="admin_username" required autocomplete="username"></div><div class="field"><label>Admin password</label><input name="admin_password" type="password" required autocomplete="current-password"></div><div class="actions"><button class="btn danger" type="submit">Confirm permanent deletion</button><button class="btn soft" type="button" id="cancelDeleteAccount">Cancel</button></div><div id="deleteAccountMessage"></div></form>';
+  $('#createAccountPanel').after(panel);$('#cancelDeleteAccount').onclick=()=>panel.remove();
+  $('#deleteAccountForm').onsubmit=async e=>{e.preventDefault();if(!confirm('FINAL WARNING: Permanently delete this TYAARA account?'))return;const fd=new FormData(e.target),submit=e.target.querySelector('button[type="submit"]');submit.disabled=true;submit.textContent='Deleting…';
+   try{const session=(await db.auth.getSession()).data?.session;if(!session?.access_token)throw new Error('Your admin session has expired. Sign in again.');
+    const {data:result,error:invokeError}=await db.functions.invoke('delete-tyaara-user',{headers:{Authorization:'Bearer '+session.access_token},body:{org_id:orgId,target_membership_id:target.id,target_user_id:target.user_id,admin_username:String(fd.get('admin_username')).trim().toUpperCase(),admin_password:String(fd.get('admin_password'))}});
+    if(invokeError)throw invokeError;if(result?.error)throw new Error(result.error);alert('The account has been permanently removed.');await employeePage(v);
+   }catch(err){let detail=err?.message||'Account deletion failed.';if(err?.context&&typeof err.context.json==='function'){try{const payload=await err.context.json();if(payload?.error)detail=payload.error}catch(_){}}$('#deleteAccountMessage').innerHTML=msg(detail);submit.disabled=false;submit.textContent='Confirm permanent deletion'}
+  };
+ });
  v.querySelectorAll('[data-section]').forEach(select=>select.onchange=async()=>{
   const member=data.find(m=>m.id===select.dataset.member);if(!member)return;
   const permissions={...(member.permissions||{}),[select.dataset.section]:select.value};
