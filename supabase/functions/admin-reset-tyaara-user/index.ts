@@ -56,9 +56,10 @@ Deno.serve(async (req) => {
     const adminPassword = body?.admin_password;
 
     if (!orgId || !memberId || !/^[A-Z0-9_-]{3,40}$/.test(newUsername) ||
-        typeof newPassword !== "string" || newPassword.length < 8 ||
+        (newPassword !== undefined && newPassword !== null && newPassword !== "" &&
+          (typeof newPassword !== "string" || newPassword.length < 8)) ||
         !/^[A-Z0-9_-]{3,40}$/.test(adminUsername) || typeof adminPassword !== "string" || !adminPassword) {
-      return json({ error: "Enter a valid new User ID, password and admin verification details." }, 400);
+      return json({ error: "Enter a valid new User ID. If changing the password too, it must be at least 8 characters. Admin verification is required." }, 400);
     }
 
     const { data: caller, error: callerError } = await admin.from("org_memberships")
@@ -96,12 +97,13 @@ Deno.serve(async (req) => {
       .update({ username: newUsername }).eq("id", memberId).eq("org_id", orgId);
     if (membershipUpdateError) return json({ error: "Could not update the User ID: " + membershipUpdateError.message }, 400);
 
-    const { error: authUpdateError } = await admin.auth.admin.updateUserById(target.user_id, {
+    const authChanges: Record<string, unknown> = {
       email: newUsername.toLowerCase() + "@accounts.tyaara.app",
-      password: newPassword,
       email_confirm: true,
       user_metadata: { tyaara_username: newUsername },
-    });
+    };
+    if (typeof newPassword === "string" && newPassword.length > 0) authChanges.password = newPassword;
+    const { error: authUpdateError } = await admin.auth.admin.updateUserById(target.user_id, authChanges);
     if (authUpdateError) {
       await admin.from("org_memberships").update({ username: target.username }).eq("id", memberId).eq("org_id", orgId);
       return json({ error: "Credential update failed. The previous User ID was restored. " + authUpdateError.message }, 400);
