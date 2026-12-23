@@ -667,9 +667,10 @@ async function sharePreparedWhatsAppPdf(recipient){
 }
 async function generateFinancialPDF(mode='share',recipient=null,chatWindow=null){
  const todayLocal=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
+ const allDatesReport=mode==='prepareWhatsApp'||(mode==='share'&&!!recipient);
  const from=$('#pdfFrom')?.value||(new Date(new Date().getFullYear(),new Date().getMonth(),1).toISOString().slice(0,10)),to=$('#pdfTo')?.value||todayLocal;
  const msgBox=$('#pdfMsg')||$('#waApiMsg')||document.createElement('div'),button=$('#makePdf');
- if(!from||!to||from>to){msgBox.innerHTML=msg('Choose a valid date range.');return}
+ if(!allDatesReport&&(!from||!to||from>to)){msgBox.innerHTML=msg('Choose a valid date range.');return}
  if(button){button.disabled=true;button.textContent='Preparing PDF…'}msgBox.innerHTML='';
  try{
   if(!window.jspdf?.jsPDF){
@@ -682,7 +683,8 @@ async function generateFinancialPDF(mode='share',recipient=null,chatWindow=null)
    .select('*').eq('org_id',orgId).order('transaction_date',{ascending:false});
   if(transactionFetchError)throw new Error('Could not load transactions for the PDF: '+transactionFetchError.message);
   rows.transactions=Array.isArray(latestTransactions)?latestTransactions:[];
-  const selected=rows.transactions.filter(t=>{
+  // WhatsApp recipient reports include the complete transaction history.
+  const selected=allDatesReport?rows.transactions.slice():rows.transactions.filter(t=>{
    const transactionDay=String(t.transaction_date||'').slice(0,10);
    return transactionDay>=from&&transactionDay<=to;
   });
@@ -692,7 +694,9 @@ async function generateFinancialPDF(mode='share',recipient=null,chatWindow=null)
   const pending=selected.filter(t=>String(t.status||'').toLowerCase()==='pending');
   // Worker fund reconciliation for the selected reporting period.
   const [{data:periodAssignments,error:assignmentError},{data:workerRecords,error:workerError}]=await Promise.all([
-   db.from('fund_assignments').select('worker_id,assignee_type,assignment_date,amount').eq('org_id',orgId).eq('assignee_type','worker').gte('assignment_date',from).lte('assignment_date',to),
+   allDatesReport
+    ?db.from('fund_assignments').select('worker_id,assignee_type,assignment_date,amount').eq('org_id',orgId).eq('assignee_type','worker')
+    :db.from('fund_assignments').select('worker_id,assignee_type,assignment_date,amount').eq('org_id',orgId).eq('assignee_type','worker').gte('assignment_date',from).lte('assignment_date',to),
    db.from('workers').select('id,name').eq('org_id',orgId)
   ]);
   if(assignmentError)throw new Error('Could not load worker fund assignments for the PDF: '+assignmentError.message);
@@ -713,14 +717,14 @@ async function generateFinancialPDF(mode='share',recipient=null,chatWindow=null)
   doc.setFont('helvetica','bold');doc.setFontSize(20);doc.text('TYAARA',15,20);
   doc.setFontSize(14);doc.text('Financial Summary',15,30);
   doc.setFont('helvetica','normal');doc.setFontSize(10);
-  doc.text('Period: '+from+' to '+to,15,39);
+  doc.text('Period: '+(allDatesReport?'All dates':from+' to '+to),15,39);
   doc.text('Generated: '+new Date().toLocaleString('en-IN'),15,45);
   doc.setFont('helvetica','bold');doc.text('Approved income: '+fmt(income),15,58);
   doc.text('Approved expenses: '+fmt(expense),15,65);
   doc.text('Net balance: '+fmt(income-expense),15,72);
   doc.text('Pending transactions: '+pending.length,15,79);
   doc.text('Pending amount: '+fmt(pending.reduce((s,t)=>s+Number(t.amount||0),0)),15,86);
-  let y=100;doc.setFont('helvetica','bold');doc.setFontSize(12);doc.text('Worker fund summary (selected period)',15,y);y+=8;
+  let y=100;doc.setFont('helvetica','bold');doc.setFontSize(12);doc.text('Worker fund summary ('+(allDatesReport?'all dates':'selected period')+')',15,y);y+=8;
   doc.setFontSize(8);const workerCols=[15,75,115,155];['Worker','Assigned','Spent (approved)','Balance'].forEach((h,i)=>doc.text(h,workerCols[i],y));y+=5;doc.setFont('helvetica','normal');
   if(!workerSummary.length){doc.text('No worker assignments or linked worker expenses in this date range.',15,y);y+=7;}
   else{
@@ -744,9 +748,9 @@ async function generateFinancialPDF(mode='share',recipient=null,chatWindow=null)
    [String(t.transaction_date||'').slice(0,10),String(t.transaction_type||''),payee,worker,category,fmt(t.amount),String(t.status||'')].forEach((value,i)=>doc.text(value,cols[i],y));
    y+=6;
   }
-  if(!selected.length)doc.text('No transactions found in this date range.',15,y);
+  if(!selected.length)doc.text(allDatesReport?'No transactions found.':'No transactions found in this date range.',15,y);
   const pages=doc.internal.getNumberOfPages();for(let p=1;p<=pages;p++){doc.setPage(p);doc.setFontSize(8);doc.text('TYAARA | Confidential financial report',15,290);doc.text('Page '+p+' of '+pages,180,290,{align:'right'})}
-  const filename='TYAARA-Financial-Report-'+from+'-to-'+to+'.pdf';
+  const filename=allDatesReport?'TYAARA-Financial-Report-All-Dates.pdf':'TYAARA-Financial-Report-'+from+'-to-'+to+'.pdf';
   const blob=doc.output('blob');
   const file=new File([blob],filename,{type:'application/pdf'});
   if(mode==='prepareWhatsApp'&&Array.isArray(recipient)){
@@ -756,7 +760,7 @@ async function generateFinancialPDF(mode='share',recipient=null,chatWindow=null)
     return;
    }
    if(mode==='share'&&navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){
-   try{const shareText=recipient?('TYAARA financial report for '+recipient.recipient_name+' ('+recipient.phone_number+'). Period: '+from+' to '+to+'. The PDF report is attached to this share.'):'TYAARA financial report. Period: '+from+' to '+to+'.';await navigator.share({files:[file],title:'TYAARA Financial Report',text:shareText});msgBox.innerHTML=msg('PDF prepared and shared. In the iPhone share sheet, choose WhatsApp, select the recipient, and tap Send. Or choose Save to Files.','success');}
+   try{const shareText=recipient?('TYAARA financial report for '+recipient.recipient_name+' ('+recipient.phone_number+'). Period: '+(allDatesReport?'All dates':from+' to '+to)+'. The PDF report is attached to this share.'):'TYAARA financial report. Period: '+from+' to '+to+'.';await navigator.share({files:[file],title:'TYAARA Financial Report',text:shareText});msgBox.innerHTML=msg('PDF prepared and shared. In the iPhone share sheet, choose WhatsApp, select the recipient, and tap Send. Or choose Save to Files.','success');}
    catch(shareError){if(shareError.name==='AbortError'){msgBox.innerHTML=msg('Sharing cancelled. Your PDF was not sent. Tap Create PDF & Share to try again.','success');}else{const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);msgBox.innerHTML=msg('The share sheet was unavailable, so the PDF was downloaded. Open it from Files and use Share to send it.','success');}}
   }else{
    const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=filename;a.style.display='none';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
@@ -767,4 +771,4 @@ async function generateFinancialPDF(mode='share',recipient=null,chatWindow=null)
 }
 
 function exportCsv(){const fields=['transaction_date','transaction_type','payee','category','amount','payment_mode','description','status'];const lines=[fields.join(','),...rows.transactions.map(r=>fields.map(k=>'"'+String(r[k]??'').replace(/"/g,'""')+'"').join(','))];const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([lines.join('\n')],{type:'text/csv'}));a.download='tyaara-transactions.csv';a.click();URL.revokeObjectURL(a.href)}
-if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=85',{updateViaCache:'none'}).catch(()=>{}));boot();
+if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=86',{updateViaCache:'none'}).catch(()=>{}));boot();
