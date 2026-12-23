@@ -107,7 +107,7 @@ Deno.serve(async (req) => {
     await authClient.auth.signOut();
 
     if (body?.mode === "verify_transaction_removal" || body?.mode === "verify") {
-      return json({ success: true, verified: true, action: "transaction_removal_verification" });
+      return json({ success: true, verified: true, action: "transaction_removal_verification_v2" });
     }
 
     if (body?.mode === "delete") {
