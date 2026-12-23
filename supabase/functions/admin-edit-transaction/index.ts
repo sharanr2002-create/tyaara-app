@@ -66,8 +66,15 @@ Deno.serve(async (req) => {
     const username = String(body?.username || "").trim().toUpperCase();
     const password = body?.password;
     const orgId = String(body?.org_id || "");
-    if (!/^[A-Z0-9_-]{3,40}$/.test(username) || typeof password !== "string" || !password || !orgId) {
-      return json({ error: "Enter the admin User ID and password." }, 400);
+    const isRemovalVerification = body?.mode === "verify_transaction_removal";
+    // Transaction removal verifies an EXISTING TYAARA admin account. It must
+    // never run the new-user / password-change validation used by account setup.
+    if (!/^[A-Z0-9_-]{3,40}$/.test(username) || typeof password !== "string" || password.length === 0 || !orgId) {
+      return json({
+        error: isRemovalVerification
+          ? "Enter the existing admin User ID and password."
+          : "Enter the admin User ID and password."
+      }, 400);
     }
 
     // Require the active browser session to belong to an admin in this organization.
