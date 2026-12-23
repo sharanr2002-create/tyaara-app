@@ -690,6 +690,25 @@ async function generateFinancialPDF(mode='share',recipient=null,chatWindow=null)
   const income=approved.filter(t=>String(t.transaction_type||'').toLowerCase()==='income').reduce((s,t)=>s+Number(t.amount||0),0);
   const expense=approved.filter(t=>String(t.transaction_type||'').toLowerCase()==='expense').reduce((s,t)=>s+Number(t.amount||0),0);
   const pending=selected.filter(t=>String(t.status||'').toLowerCase()==='pending');
+  // Worker fund reconciliation for the selected reporting period.
+  const [{data:periodAssignments,error:assignmentError},{data:workerRecords,error:workerError}]=await Promise.all([
+   db.from('fund_assignments').select('worker_id,assignee_type,assignment_date,amount').eq('org_id',orgId).eq('assignee_type','worker').gte('assignment_date',from).lte('assignment_date',to),
+   db.from('workers').select('id,name').eq('org_id',orgId)
+  ]);
+  if(assignmentError)throw new Error('Could not load worker fund assignments for the PDF: '+assignmentError.message);
+  if(workerError)throw new Error('Could not load worker names for the PDF: '+workerError.message);
+  const workerNameById=new Map((workerRecords||[]).map(w=>[w.id,w.name||'Unnamed worker']));
+  const workerTotals=new Map();
+  const getWorkerTotal=id=>{if(!workerTotals.has(id))workerTotals.set(id,{name:workerNameById.get(id)||'Worker record unavailable',assigned:0,spent:0,pending:0});return workerTotals.get(id)};
+  for(const a of (periodAssignments||[])){if(a.worker_id)getWorkerTotal(a.worker_id).assigned+=Number(a.amount||0)}
+  for(const t of selected){
+   if(!t.worker_id||String(t.transaction_type||'').toLowerCase()!=='expense')continue;
+   const w=getWorkerTotal(t.worker_id),amount=Number(t.amount||0),status=String(t.status||'').toLowerCase();
+   if(status==='approved')w.spent+=amount;else if(status==='pending')w.pending+=amount;
+  }
+  const workerSummary=[...workerTotals.values()].sort((a,b)=>a.name.localeCompare(b.name));
+  const totalWorkerAssigned=workerSummary.reduce((n,w)=>n+w.assigned,0);
+  const totalWorkerSpent=workerSummary.reduce((n,w)=>n+w.spent,0);
   const fmt=n=>'INR '+Number(n||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
   doc.setFont('helvetica','bold');doc.setFontSize(20);doc.text('TYAARA',15,20);
   doc.setFontSize(14);doc.text('Financial Summary',15,30);
@@ -701,14 +720,28 @@ async function generateFinancialPDF(mode='share',recipient=null,chatWindow=null)
   doc.text('Net balance: '+fmt(income-expense),15,72);
   doc.text('Pending transactions: '+pending.length,15,79);
   doc.text('Pending amount: '+fmt(pending.reduce((s,t)=>s+Number(t.amount||0),0)),15,86);
-  let y=100;doc.setFontSize(12);doc.text('Transactions',15,y);y+=8;
-  doc.setFont('helvetica','bold');doc.setFontSize(8);
-  const cols=[15,38,63,105,145,175];['Date','Type','Payee','Category','Amount','Status'].forEach((h,i)=>doc.text(h,cols[i],y));
+  let y=100;doc.setFont('helvetica','bold');doc.setFontSize(12);doc.text('Worker fund summary (selected period)',15,y);y+=8;
+  doc.setFontSize(8);const workerCols=[15,75,115,155];['Worker','Assigned','Spent (approved)','Balance'].forEach((h,i)=>doc.text(h,workerCols[i],y));y+=5;doc.setFont('helvetica','normal');
+  if(!workerSummary.length){doc.text('No worker assignments or linked worker expenses in this date range.',15,y);y+=7;}
+  else{
+   for(const w of workerSummary){
+    if(y>278){doc.addPage();y=18;doc.setFont('helvetica','bold');['Worker','Assigned','Spent (approved)','Balance'].forEach((h,i)=>doc.text(h,workerCols[i],y));y+=5;doc.setFont('helvetica','normal')}
+    doc.text(doc.splitTextToSize(String(w.name),55)[0],workerCols[0],y);
+    doc.text(fmt(w.assigned),workerCols[1],y);doc.text(fmt(w.spent),workerCols[2],y);doc.text(fmt(w.assigned-w.spent),workerCols[3],y);y+=6;
+    if(w.pending>0){doc.setFontSize(7);doc.text('Pending expenses: '+fmt(w.pending),workerCols[0]+3,y);doc.setFontSize(8);y+=5;}
+   }
+   if(y>278){doc.addPage();y=18}
+   doc.setFont('helvetica','bold');doc.text('TOTAL',workerCols[0],y);doc.text(fmt(totalWorkerAssigned),workerCols[1],y);doc.text(fmt(totalWorkerSpent),workerCols[2],y);doc.text(fmt(totalWorkerAssigned-totalWorkerSpent),workerCols[3],y);y+=12;
+  }
+  if(y>265){doc.addPage();y=18}
+  doc.setFont('helvetica','bold');doc.setFontSize(12);doc.text('Transactions',15,y);y+=8;
+  doc.setFontSize(7);const cols=[12,30,48,72,98,126,153,178];const transactionHeaders=['Date','Type','Payee','Worker','Category','Amount','Status',''];
+  transactionHeaders.slice(0,7).forEach((h,i)=>doc.text(h,cols[i],y));
   y+=5;doc.setFont('helvetica','normal');
   for(const t of selected){
-   if(y>280){doc.addPage();y=18;doc.setFont('helvetica','bold');['Date','Type','Payee','Category','Amount','Status'].forEach((h,i)=>doc.text(h,cols[i],y));y+=5;doc.setFont('helvetica','normal')}
-   const payee=doc.splitTextToSize(String(t.payee||'—'),23)[0],category=doc.splitTextToSize(String(t.category||'—'),36)[0];
-   [String(t.transaction_date||''),String(t.transaction_type||''),payee,category,fmt(t.amount),String(t.status||'')].forEach((value,i)=>doc.text(value,cols[i],y));
+   if(y>280){doc.addPage();y=18;doc.setFont('helvetica','bold');transactionHeaders.slice(0,7).forEach((h,i)=>doc.text(h,cols[i],y));y+=5;doc.setFont('helvetica','normal')}
+   const payee=doc.splitTextToSize(String(t.payee||'—'),17)[0],worker=doc.splitTextToSize(t.worker_id?(workerNameById.get(t.worker_id)||'Unknown worker'):'—',22)[0],category=doc.splitTextToSize(String(t.category||'—'),22)[0];
+   [String(t.transaction_date||'').slice(0,10),String(t.transaction_type||''),payee,worker,category,fmt(t.amount),String(t.status||'')].forEach((value,i)=>doc.text(value,cols[i],y));
    y+=6;
   }
   if(!selected.length)doc.text('No transactions found in this date range.',15,y);
@@ -734,4 +767,4 @@ async function generateFinancialPDF(mode='share',recipient=null,chatWindow=null)
 }
 
 function exportCsv(){const fields=['transaction_date','transaction_type','payee','category','amount','payment_mode','description','status'];const lines=[fields.join(','),...rows.transactions.map(r=>fields.map(k=>'"'+String(r[k]??'').replace(/"/g,'""')+'"').join(','))];const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([lines.join('\n')],{type:'text/csv'}));a.download='tyaara-transactions.csv';a.click();URL.revokeObjectURL(a.href)}
-if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=84',{updateViaCache:'none'}).catch(()=>{}));boot();
+if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=85',{updateViaCache:'none'}).catch(()=>{}));boot();
