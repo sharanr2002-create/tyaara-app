@@ -230,9 +230,8 @@ if(page==='User Accounts'){employeePage(v);return}if(page==='WhatsApp Reports'){
  const approvedRows=rows.transactions.filter(t=>String(t.status||'').trim().toLowerCase()==='approved');
  const incomeRows=approvedRows.filter(t=>String(t.transaction_type||'').trim().toLowerCase()==='income');
  const expenseRows=approvedRows.filter(t=>String(t.transaction_type||'').trim().toLowerCase()==='expense');
- const validDates=approvedRows.map(t=>String(t.transaction_date||'').slice(0,10)).filter(d=>/^\\d{4}-\\d{2}-\\d{2}$/.test(d)&&d<=todayText).sort();
+ const validDates=approvedRows.map(t=>String(t.transaction_date||'').slice(0,10)).filter(d=>d.length===10&&d[4]==='-'&&d[7]==='-'&&d.slice(0,4).split('').every(c=>c>='0'&&c<='9')&&d<=todayText).sort();
  const monthStart=localDateText(new Date(new Date().getFullYear(),new Date().getMonth(),1));
- // Start with the earliest approved transaction so the opening P&L agrees with the dashboard.
  const defaultFrom=validDates[0]||monthStart;
  const calc=(from,to)=>{const inRows=incomeRows.filter(t=>String(t.transaction_date||'').slice(0,10)>=from&&String(t.transaction_date||'').slice(0,10)<=to),outRows=expenseRows.filter(t=>String(t.transaction_date||'').slice(0,10)>=from&&String(t.transaction_date||'').slice(0,10)<=to);const income=inRows.reduce((n,t)=>n+(Number(t.amount)||0),0),expense=outRows.reduce((n,t)=>n+(Number(t.amount)||0),0);return {income,expense,net:income-expense,inRows,outRows}};
  const data=calc(defaultFrom,todayText);
