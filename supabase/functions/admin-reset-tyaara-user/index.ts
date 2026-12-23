@@ -52,10 +52,12 @@ Deno.serve(async (req) => {
     const memberId = String(body?.member_id || "");
     const newUsername = String(body?.new_username || "").trim().toUpperCase();
     const newPassword = body?.new_password;
+    const newDisplayName = String(body?.new_display_name || "").trim();
     const adminUsername = String(body?.admin_username || "").trim().toUpperCase();
     const adminPassword = body?.admin_password;
 
     if (!orgId || !memberId || !/^[A-Z0-9_-]{3,40}$/.test(newUsername) ||
+        (newDisplayName.length > 0 && newDisplayName.length > 80) ||
         (newPassword !== undefined && newPassword !== null && newPassword !== "" &&
           (typeof newPassword !== "string" || newPassword.length < 8)) ||
         !/^[A-Z0-9_-]{3,40}$/.test(adminUsername) || typeof adminPassword !== "string" || !adminPassword) {
@@ -94,7 +96,7 @@ Deno.serve(async (req) => {
     if (duplicate) return json({ error: "That User ID is already in use. Choose another." }, 409);
 
     const { error: membershipUpdateError } = await admin.from("org_memberships")
-      .update({ username: newUsername }).eq("id", memberId).eq("org_id", orgId);
+      .update({ username: newUsername, ...(newDisplayName ? { display_name: newDisplayName } : {}) }).eq("id", memberId).eq("org_id", orgId);
     if (membershipUpdateError) return json({ error: "Could not update the User ID: " + membershipUpdateError.message }, 400);
 
     const authChanges: Record<string, unknown> = {
@@ -105,10 +107,10 @@ Deno.serve(async (req) => {
     if (typeof newPassword === "string" && newPassword.length > 0) authChanges.password = newPassword;
     const { error: authUpdateError } = await admin.auth.admin.updateUserById(target.user_id, authChanges);
     if (authUpdateError) {
-      await admin.from("org_memberships").update({ username: target.username }).eq("id", memberId).eq("org_id", orgId);
+      await admin.from("org_memberships").update({ username: target.username, ...(newDisplayName ? { display_name: target.display_name } : {}) }).eq("id", memberId).eq("org_id", orgId);
       return json({ error: "Credential update failed. The previous User ID was restored. " + authUpdateError.message }, 400);
     }
-    return json({ success: true, username: newUsername });
+    return json({ success: true, username: newUsername, display_name: newDisplayName || undefined });
   } catch (error) {
     console.error("admin-reset-tyaara-user failed", error);
     return json({ error: error instanceof Error ? error.message : "Account reset failed." }, 500);
