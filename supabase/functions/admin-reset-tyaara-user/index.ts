@@ -99,16 +99,25 @@ Deno.serve(async (req) => {
       .update({ username: newUsername, ...(newDisplayName ? { display_name: newDisplayName } : {}) }).eq("id", memberId).eq("org_id", orgId);
     if (membershipUpdateError) return json({ error: "Could not update the User ID: " + membershipUpdateError.message }, 400);
 
-    const authChanges: Record<string, unknown> = {
-      email: newUsername.toLowerCase() + "@accounts.tyaara.app",
-      email_confirm: true,
-      user_metadata: { tyaara_username: newUsername },
-    };
-    if (typeof newPassword === "string" && newPassword.length > 0) authChanges.password = newPassword;
-    const { error: authUpdateError } = await admin.auth.admin.updateUserById(target.user_id, authChanges);
-    if (authUpdateError) {
-      await admin.from("org_memberships").update({ username: target.username, ...(newDisplayName ? { display_name: target.display_name } : {}) }).eq("id", memberId).eq("org_id", orgId);
-      return json({ error: "Credential update failed. The previous User ID was restored. " + authUpdateError.message }, 400);
+    // Only change Supabase Auth when login credentials actually changed.
+    // A display-name-only edit must not be rolled back by an unnecessary Auth update.
+    const usernameChanged = newUsername !== String(target.username || "").trim().toUpperCase();
+    const passwordChanged = typeof newPassword === "string" && newPassword.length > 0;
+    if (usernameChanged || passwordChanged) {
+      const authChanges: Record<string, unknown> = {
+        ...(usernameChanged ? {
+          email: newUsername.toLowerCase() + "@accounts.tyaara.app",
+          email_confirm: true,
+          user_metadata: { tyaara_username: newUsername },
+        } : {}),
+        ...(passwordChanged ? { password: newPassword } : {}),
+      };
+      const { error: authUpdateError } = await admin.auth.admin.updateUserById(target.user_id, authChanges);
+      if (authUpdateError) {
+        // Restore only the login ID; preserve the independently requested display-name edit.
+        await admin.from("org_memberships").update({ username: target.username }).eq("id", memberId).eq("org_id", orgId);
+        return json({ error: "Credential update failed. The previous User ID was restored; the display name was saved if it was changed. " + authUpdateError.message }, 400);
+      }
     }
     return json({ success: true, username: newUsername, display_name: newDisplayName || undefined });
   } catch (error) {
