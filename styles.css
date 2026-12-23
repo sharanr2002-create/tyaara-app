@@ -153,3 +153,20 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}.boot{padding:40
 .top-refresh-btn.is-refreshing svg{animation:tyaara-refresh-spin .8s linear infinite}
 @keyframes tyaara-refresh-spin{to{transform:rotate(360deg)}}
 @media(max-width:600px){.top-refresh-btn{width:48px;height:48px;min-width:48px;margin-right:8px}.top-refresh-btn svg{width:27px;height:27px}}
+
+
+/* Keep the refresh control in the top-right corner on narrow screens. */
+@media(max-width:900px){
+  .topbar{position:relative;padding-right:72px}
+  .topbar .actions{width:100%;justify-content:flex-end}
+  .topbar .actions>.top-refresh-btn{
+    position:absolute;
+    top:12px;
+    right:14px;
+    z-index:6;
+    margin:0;
+    width:48px;
+    height:48px;
+    min-width:48px;
+  }
+}
