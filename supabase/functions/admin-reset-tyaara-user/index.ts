@@ -84,7 +84,7 @@ Deno.serve(async (req) => {
     await authClient.auth.signOut();
 
     const { data: target, error: targetError } = await admin.from("org_memberships")
-      .select("id,user_id,username,role").eq("id", memberId).eq("org_id", orgId).maybeSingle();
+      .select("id,user_id,username,display_name,role").eq("id", memberId).eq("org_id", orgId).maybeSingle();
     if (targetError || !target) return json({ error: "Selected account was not found in this organization." }, 404);
     if (target.role === "admin" && target.user_id === callerId) {
       return json({ error: "Use a different admin account to reset the currently signed-in admin." }, 400);
