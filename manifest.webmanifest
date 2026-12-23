@@ -1,6 +1,6 @@
 {
   "id": "./",
-  "name": "TYAARA Event Management",
+  "name": "TYAARA",
   "short_name": "TYAARA",
   "description": "TYAARA event, team and finance management",
   "start_url": "./",
@@ -20,10 +20,10 @@
   "prefer_related_applications": false,
   "icons": [
     {
-      "src": "./icon.svg",
+      "src": "./icon.svg?v=80",
       "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
     }
   ]
 }
