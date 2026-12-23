@@ -472,15 +472,34 @@ async function resetMemberCredentials(member,v,username,password,displayName){
  if(!isAdmin()||!member)return;
  const cleanUsername=String(username||'').trim().toUpperCase();
  if(!/^[A-Z0-9_-]{3,40}$/.test(cleanUsername)){alert('User ID must be 3–40 characters using letters, numbers, underscore or hyphen.');return}
- if(password && password.length<8){alert('If changing the password, enter at least 8 characters. Leave it blank to change only the User ID.');return}
+ if(password && password.length<8){alert('If changing the password, enter at least 8 characters. Leave it blank to keep the current password.');return}
  const cleanDisplayName=String(displayName||'').trim();if(!cleanDisplayName||cleanDisplayName.length>80){alert('Enter a display name between 1 and 80 characters.');return}
- const adminUsername=prompt('Confirm with your admin User ID:');if(adminUsername===null)return;
- const adminPassword=prompt('Enter your admin password to authorize this change:');if(adminPassword===null)return;
- const sessionResult=await db.auth.getSession(),session=sessionResult.data?.session;if(!session?.access_token){alert('Your admin session expired. Sign in again.');return}
- const response=await fetch(SUPABASE_URL+'/functions/v1/admin-reset-tyaara-user',{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json','apikey':SUPABASE_PUBLISHABLE_KEY,'Authorization':'Bearer '+session.access_token},body:JSON.stringify({org_id:orgId,member_id:member.id,new_username:cleanUsername,new_password:password,new_display_name:cleanDisplayName,admin_username:String(adminUsername).trim().toUpperCase(),admin_password:adminPassword})});
- let result={};try{result=await response.json()}catch{}
- if(!response.ok||!result.success){alert(result.error||'Could not reset account credentials.');return}
- alert('Account name and User ID updated successfully.'+(password?' Password updated too.':''));await employeePage(v);
+ const usernameChanged=cleanUsername!==String(member.username||'').trim().toUpperCase();
+ const displayNameChanged=cleanDisplayName!==String(member.display_name||'').trim();
+ const passwordChanged=Boolean(password);
+ if(!usernameChanged&&!displayNameChanged&&!passwordChanged){alert('No changes to save.');return}
+
+ // Save the display name directly to the membership row. This avoids relying on
+ // an Edge Function deployment just to rename an account.
+ if(displayNameChanged){
+  const {error:displayError}=await db.from('org_memberships')
+   .update({display_name:cleanDisplayName})
+   .eq('id',member.id).eq('org_id',orgId);
+  if(displayError){alert('Could not save display name: '+displayError.message);return}
+  member.display_name=cleanDisplayName;
+ }
+
+ // Login ID/password changes still require fresh admin credential verification.
+ if(usernameChanged||passwordChanged){
+  const adminUsername=prompt('Confirm with your admin User ID:');if(adminUsername===null)return;
+  const adminPassword=prompt('Enter your admin password to authorize this change:');if(adminPassword===null)return;
+  const sessionResult=await db.auth.getSession(),session=sessionResult.data?.session;
+  if(!session?.access_token){alert('Your admin session expired. Sign in again.');return}
+  const response=await fetch(SUPABASE_URL+'/functions/v1/admin-reset-tyaara-user',{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json','apikey':SUPABASE_PUBLISHABLE_KEY,'Authorization':'Bearer '+session.access_token},body:JSON.stringify({org_id:orgId,member_id:member.id,new_username:cleanUsername,new_password:password,admin_username:String(adminUsername).trim().toUpperCase(),admin_password:adminPassword})});
+  let result={};try{result=await response.json()}catch{}
+  if(!response.ok||!result.success){alert((displayNameChanged?'Display name saved. ':'')+(result.error||'Could not update login credentials.'));await employeePage(v);return}
+ }
+ alert('Account details updated successfully.'+(passwordChanged?' Password updated too.':''));await employeePage(v);
 }
 async function employeePage(v){
  const result=await db.from('org_memberships').select('id,user_id,username,display_name,role,active,permissions,created_at').eq('org_id',orgId).order('created_at');
