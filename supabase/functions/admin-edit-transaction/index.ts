@@ -117,6 +117,43 @@ Deno.serve(async (req) => {
       return json({ success: true, verified: true, action: "transaction_removal_verification_v2" });
     }
 
+    if (body?.mode === "delete_event") {
+      const eventId = String(body?.event_id || "");
+      if (!eventId) return json({ error: "Event ID is required." }, 400);
+      const trustedOrgId = callerMembership.org_id;
+      const { data: existingEvent, error: eventLookupError } = await admin.from("events")
+        .select("id,org_id,name").eq("id", eventId).eq("org_id", trustedOrgId).maybeSingle();
+      if (eventLookupError) {
+        console.error("Event lookup failed", eventLookupError.message);
+        return json({ error: "Could not load this event for removal." }, 500);
+      }
+      if (!existingEvent) return json({ error: "Event not found in this organization." }, 404);
+
+      // Never delete an event that is referenced by a transaction or fund assignment.
+      const { data: linkedTransactions, error: transactionLinkError } = await admin.from("transactions")
+        .select("id").eq("org_id", trustedOrgId).eq("event_id", eventId).limit(1);
+      if (transactionLinkError) {
+        console.error("Event transaction-link check failed", transactionLinkError.message);
+        return json({ error: "Could not verify whether this event is linked to transactions. Nothing was deleted." }, 500);
+      }
+      const { data: linkedAssignments, error: assignmentLinkError } = await admin.from("fund_assignments")
+        .select("id").eq("org_id", trustedOrgId).eq("event_id", eventId).limit(1);
+      if (assignmentLinkError) {
+        console.error("Event fund-assignment-link check failed", assignmentLinkError.message);
+        return json({ error: "Could not verify whether this event is linked to fund assignments. Nothing was deleted." }, 500);
+      }
+      if ((linkedTransactions || []).length || (linkedAssignments || []).length) {
+        return json({ error: "This event is linked to existing transactions or fund assignments. You can edit it, but cannot remove it until those links are cleared." }, 409);
+      }
+      const { error: deleteEventError } = await admin.from("events").delete()
+        .eq("id", eventId).eq("org_id", trustedOrgId);
+      if (deleteEventError) {
+        console.error("Event deletion failed", deleteEventError.message);
+        return json({ error: "Could not remove this event: " + deleteEventError.message }, 400);
+      }
+      return json({ success: true, event_id: eventId });
+    }
+
     if (body?.mode === "delete") {
       const transactionId = String(body?.transaction_id || "");
       if (!transactionId) return json({ error: "Transaction ID is required." }, 400);
