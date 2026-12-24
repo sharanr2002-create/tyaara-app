@@ -361,188 +361,24 @@ body,.main{background:#f7f2f3;color:#2d1b22}
 @media(prefers-reduced-motion:reduce){.sidebar .nav button,.btn,.btn.gold{transition:none!important}}
 
 
-/* iOS Safari: prevent restored scroll position from leaving the app header below a blank viewport. */
-html,body{scroll-behavior:auto!important;overflow-anchor:none}
-#app{min-height:100vh;min-height:100dvh;margin:0!important;padding:0!important}
-#app>.app-shell{margin:0!important;padding:0!important;align-content:start!important;align-items:start!important}
-#app>.app-shell>.main{margin:0!important;padding:0!important;align-self:start!important;transform:none!important}
-#app .topbar{margin-top:0!important;transform:none!important;top:0}
 
 
-/* iOS Safari: stop elastic pull-down overscroll exposing a large blank area above the workspace. */
-html,body{
- overscroll-behavior-y:none!important;
- overscroll-behavior:none!important;
+/* TYAARA responsive layout — single document scroller and pinned mobile toolbar.
+   Replaces the accumulated iOS/tablet layout overrides with one source of truth. */
+:root{
+  --tyaara-paper:#f7f2f3;
+  --tyaara-ink:#2d1b22;
+  --tyaara-maroon:#54152b;
+  --tyaara-gold:#c7a45d;
+  --tyaara-header-height:0px;
 }
-body{
- min-height:100vh;
- min-height:100dvh;
-}
-#app{
- display:block;
- position:relative;
- inset-block-start:0!important;
-}
-#app>.app-shell{
- position:relative;
- inset-block-start:0!important;
-}
-
-/* Compact startup placeholder: never reserve a large blank viewport above the app. */
-.boot{padding:24px 20px!important;min-height:0!important}
-.data-load-warning{margin:0 0 16px;padding:14px 16px;border:1px solid #d9a7b2;border-left:5px solid #8b2947;border-radius:12px;background:#fff0f3;color:#54152b;overflow-wrap:anywhere}
-.data-load-warning strong{display:block;font-size:14px;margin-bottom:6px}
-.data-load-warning p{font-size:12px;line-height:1.5;margin:0 0 10px;white-space:normal}
-.data-load-warning .btn{min-height:40px}
-
-/* v108 cross-device layout reset: keep the application at document origin on phones, tablets and desktop. */
-html,body{margin:0!important;padding:0!important;width:100%!important;min-width:0!important;max-width:100%!important;overflow-x:hidden!important;scroll-padding-top:0!important}
-body{position:relative!important;inset:auto!important;transform:none!important}
-#app{display:block!important;position:relative!important;top:0!important;inset:0 auto auto 0!important;width:100%!important;max-width:100%!important;min-height:0!important;margin:0!important;padding:0!important;transform:none!important}
-#app>.app-shell{display:grid;grid-template-columns:235px minmax(0,1fr);align-items:start;align-content:start;position:relative!important;top:0!important;inset:0 auto auto 0!important;width:100%!important;min-height:100vh;margin:0!important;padding:0!important;transform:none!important}
-#app>.app-shell>.main{display:block!important;position:relative!important;top:0!important;align-self:start!important;width:100%!important;min-width:0!important;max-width:100%!important;margin:0!important;padding:0!important;transform:none!important}
-@media(max-width:1050px){#app>.app-shell{display:block!important;min-height:0!important}#app>.app-shell>.main{width:100%!important}}
-#app .topbar{position:relative!important;top:0!important;inset-block-start:0!important;margin-block-start:0!important}
-.boot{padding:24px 20px!important;min-height:0!important}
-
-
-/* v110: remove viewport-sized blank gaps and restore normal document flow. */
-html,body{
-  height:auto!important;
-  min-height:0!important;
-  overflow-x:hidden!important;
-  overflow-y:auto!important;
-  overscroll-behavior-y:auto!important;
-}
-body{position:static!important;inset:auto!important;transform:none!important}
-#app{
-  display:block!important;
-  position:static!important;
-  width:100%!important;
-  height:auto!important;
-  min-height:0!important;
-  margin:0!important;
-  padding:0!important;
-  transform:none!important;
-}
-#app>.app-shell{
-  display:grid!important;
-  grid-template-columns:235px minmax(0,1fr)!important;
-  align-items:start!important;
-  align-content:start!important;
-  position:static!important;
-  width:100%!important;
-  height:auto!important;
-  min-height:0!important;
-  margin:0!important;
-  padding:0!important;
-  transform:none!important;
-}
-#app>.app-shell>.main{
-  display:block!important;
-  position:static!important;
-  width:100%!important;
-  min-width:0!important;
-  max-width:100%!important;
-  height:auto!important;
-  min-height:0!important;
-  margin:0!important;
-  padding:0!important;
-  transform:none!important;
-}
-#app .topbar{position:relative!important;top:auto!important;inset:auto!important}
-.transaction-editor textarea{resize:none!important}
-input[type="range"],.drag-handle,[data-drag-handle],[data-resize-handle]{display:none!important}
-@media(max-width:1050px){
-  #app>.app-shell{display:block!important;min-height:0!important}
-  #app>.app-shell>.main{width:100%!important}
-}
-
-
-/* v111 iOS/tablet root-scroll repair: body must NOT become a second scroll container. */
-html{display:block!important;width:100%!important;height:auto!important;min-height:100%!important;overflow-x:hidden!important;overflow-y:scroll!important;position:static!important}
-body{display:block!important;width:100%!important;height:auto!important;min-height:0!important;overflow-x:hidden!important;overflow-y:visible!important;position:static!important;inset:auto!important;margin:0!important;padding:0!important;transform:none!important}
-body>#app{display:block!important;position:static!important;inset:auto!important;width:100%!important;height:auto!important;min-height:0!important;margin:0!important;padding:0!important;transform:none!important}
-body>#app>.app-shell{display:grid!important;grid-template-columns:235px minmax(0,1fr)!important;align-items:start!important;align-content:start!important;position:static!important;inset:auto!important;width:100%!important;height:auto!important;min-height:0!important;margin:0!important;padding:0!important;transform:none!important}
-body>#app>.app-shell>.main{display:block!important;position:static!important;inset:auto!important;align-self:start!important;width:100%!important;min-width:0!important;max-width:100%!important;height:auto!important;min-height:0!important;margin:0!important;padding:0!important;transform:none!important}
-body>#app .topbar{position:static!important;inset:auto!important;top:auto!important;margin:0!important}
-@media(max-width:1050px){body>#app>.app-shell{display:block!important;min-height:0!important}body>#app>.app-shell>.main{width:100%!important}}
-
-/* v114: one predictable document flow on phones, tablets and desktop. */
-html,body{width:100%!important;height:auto!important;min-height:100%!important;margin:0!important;padding:0!important;overflow-x:hidden!important;overflow-y:auto!important;overscroll-behavior:auto!important;scroll-behavior:auto!important}
-body{display:block!important;position:relative!important;inset:auto!important;transform:none!important}
-body>#app{display:block!important;position:relative!important;inset:auto!important;width:100%!important;height:auto!important;min-height:0!important;margin:0!important;padding:0!important;transform:none!important}
-body>#app>.app-shell{display:grid!important;grid-template-columns:235px minmax(0,1fr)!important;align-items:stretch!important;align-content:start!important;position:relative!important;inset:auto!important;width:100%!important;height:auto!important;min-height:100vh;margin:0!important;padding:0!important;transform:none!important}
-body>#app>.app-shell>.main{display:block!important;position:relative!important;inset:auto!important;align-self:start!important;width:100%!important;min-width:0!important;max-width:100%!important;height:auto!important;min-height:0!important;margin:0!important;padding:0!important;transform:none!important}
-body>#app .topbar{position:relative!important;inset:auto!important;top:auto!important;margin:0!important}
-body>#app .content{width:100%!important;max-width:1440px!important;min-width:0!important;box-sizing:border-box!important;margin:0 auto!important}
-@media(max-width:1050px){
- body>#app>.app-shell{display:block!important;grid-template-columns:minmax(0,1fr)!important;min-height:0!important}
- body>#app>.app-shell>.main{width:100%!important;min-width:0!important}
- body>#app .topbar{display:flex!important;flex-wrap:wrap!important;gap:10px!important;padding:12px 14px!important;min-height:0!important}
- body>#app .topbar>div:first-child{display:flex!important;align-items:center!important;gap:8px!important;min-height:48px}
- body>#app .topbar .actions{display:flex!important;width:100%!important;min-width:0!important;flex-wrap:wrap!important;justify-content:flex-start!important;align-items:center!important;gap:8px!important}
- body>#app .topbar .actions>.top-refresh-btn{position:static!important;flex:0 0 46px!important;width:46px!important;height:46px!important;min-width:46px!important;margin:0!important}
- body>#app .content{padding:16px 13px!important}
-}
-@media(min-width:1051px){body>#app>.app-shell>.sidebar{min-height:100vh!important}}
-input[type="range"],.drag-handle,[data-drag-handle],[data-resize-handle]{display:none!important}
-
-
-/* v120: remove legacy fixed-header spacers; sticky header stays in normal flow. */
-html,body{
- margin:0!important;padding:0!important;width:100%!important;max-width:100%!important;
- min-height:100%!important;height:auto!important;overflow-x:hidden!important;
- overscroll-behavior-y:none!important;overscroll-behavior-block:none!important;
- scroll-behavior:auto!important;
-}
-body{position:relative!important;transform:none!important}
-#app{display:block!important;position:relative!important;width:100%!important;
- min-height:100vh!important;min-height:100dvh!important;margin:0!important;padding:0!important}
-#app>.app-shell{margin:0!important;padding:0!important;align-items:start!important;
- align-content:start!important;min-height:100vh!important;min-height:100dvh!important}
-#app>.app-shell>.main{display:block!important;position:relative!important;top:auto!important;
- inset:auto!important;align-self:start!important;min-width:0!important;width:100%!important;
- max-width:100%!important;height:auto!important;min-height:0!important;margin:0!important;
- padding:0!important;overflow:visible!important;transform:none!important}
-#app .topbar{position:-webkit-sticky!important;position:sticky!important;top:0!important;
- inset-block-start:0!important;left:auto!important;right:auto!important;width:100%!important;
- min-height:0!important;height:auto!important;margin:0!important;z-index:10000!important;
- box-sizing:border-box!important;padding-top:max(9px,env(safe-area-inset-top))!important;
- background:#fffafb!important;box-shadow:0 3px 14px rgba(45,10,25,.12)!important}
-#app .boot{padding:24px 20px!important;min-height:0!important}
-#app .dashboard-view{display:block!important;width:100%!important;min-width:0!important;
- min-height:0!important;height:auto!important;margin:0 auto!important;padding:14px 22px 28px!important;
- transform:none!important}
-@media(max-width:1050px){
- #app>.app-shell{display:block!important;min-height:0!important}
- #app>.app-shell>.main{width:100%!important}
- #app .topbar{display:flex!important;flex-wrap:wrap!important;gap:8px!important;
-  padding: max(9px,env(safe-area-inset-top)) 12px 10px!important;min-height:0!important}
- #app .topbar>div:first-child{display:flex!important;align-items:center!important;gap:8px!important;min-height:44px}
- #app .topbar .actions{display:flex!important;width:100%!important;min-width:0!important;
-  flex-wrap:wrap!important;justify-content:flex-start!important;align-items:center!important;gap:8px!important}
- #app .topbar .actions>.top-refresh-btn{position:static!important;flex:0 0 46px!important;
-  width:46px!important;height:46px!important;min-width:46px!important;margin:0!important}
- #app .dashboard-view{padding:12px 13px 24px!important}
-}
-@media(max-width:420px){
- #app .dashboard-view{padding:10px 10px 22px!important}
-}
-input[type="range"],.drag-handle,[data-drag-handle],[data-resize-handle]{display:none!important}
-
-/* v121: enforce immediate dashboard flow beneath the toolbar on phones/tablets. */
-body>#app>.app-shell>.main{display:block!important;height:auto!important;min-height:0!important;justify-content:flex-start!important;margin-top:0!important;padding-top:0!important}
-body>#app>.app-shell>.main>.content{display:block!important;height:auto!important;min-height:0!important;margin-top:0!important;padding-top:12px!important}
-body>#app .content>#view{display:block!important;height:auto!important;min-height:0!important;margin-top:0!important;padding-top:0!important}
-body>#app .dashboard-view{margin-top:0!important;transform:none!important}
-
-/* v122 — single document scroll, top-anchored workspace, normal downward page flow.
-   This final block intentionally overrides the conflicting v108-v111 scroll rules above. */
 html{
   display:block!important;
+  width:100%!important;
   height:auto!important;
   min-height:100%!important;
+  margin:0!important;
+  padding:0!important;
   overflow-x:hidden!important;
   overflow-y:auto!important;
   overscroll-behavior-y:none!important;
@@ -550,41 +386,47 @@ html{
 }
 body{
   display:block!important;
-  height:auto!important;
-  min-height:0!important;
-  overflow-x:hidden!important;
-  overflow-y:visible!important;
-  overscroll-behavior-y:none!important;
   position:static!important;
-  margin:0!important;
-  padding:0!important;
-  transform:none!important;
-}
-body>#app{
-  display:block!important;
-  position:static!important;
-  inset:auto!important;
   width:100%!important;
   height:auto!important;
   min-height:0!important;
   margin:0!important;
   padding:0!important;
+  overflow-x:hidden!important;
+  overflow-y:visible!important;
+  background:var(--tyaara-paper)!important;
+  color:var(--tyaara-ink)!important;
+  transform:none!important;
+  overscroll-behavior-y:none!important;
+}
+#app{
+  display:block!important;
+  position:relative!important;
+  inset:auto!important;
+  width:100%!important;
+  max-width:100%!important;
+  height:auto!important;
+  min-height:0!important;
+  margin:0!important;
+  padding:0!important;
   transform:none!important;
 }
-body>#app>.app-shell{
+#app>.app-shell{
   display:grid!important;
   grid-template-columns:235px minmax(0,1fr)!important;
   align-items:start!important;
   align-content:start!important;
-  position:static!important;
+  position:relative!important;
+  inset:auto!important;
   width:100%!important;
+  max-width:100%!important;
   height:auto!important;
-  min-height:0!important;
+  min-height:100vh!important;
   margin:0!important;
   padding:0!important;
   transform:none!important;
 }
-body>#app>.app-shell>.main{
+#app>.app-shell>.main{
   display:block!important;
   position:relative!important;
   inset:auto!important;
@@ -599,27 +441,125 @@ body>#app>.app-shell>.main{
   overflow:visible!important;
   transform:none!important;
 }
-body>#app .topbar{
+#app .topbar{
   position:sticky!important;
   top:0!important;
-  inset:auto auto auto 0!important;
-  z-index:1000!important;
+  z-index:10000!important;
+  width:100%!important;
+  max-width:100%!important;
   margin:0!important;
   transform:none!important;
+  box-sizing:border-box!important;
+  background:#fffafb!important;
+  border-bottom:1px solid #eadde1!important;
+  box-shadow:0 3px 14px rgba(45,10,25,.12)!important;
 }
-body>#app .content{
-  margin-top:0!important;
+#app .content{
+  display:block!important;
+  width:100%!important;
+  max-width:1440px!important;
+  min-width:0!important;
+  height:auto!important;
+  min-height:0!important;
+  margin:0 auto!important;
+  box-sizing:border-box!important;
 }
+#app .dashboard-view{
+  display:block!important;
+  width:100%!important;
+  max-width:100%!important;
+  min-width:0!important;
+  height:auto!important;
+  min-height:0!important;
+  margin:0 auto!important;
+  transform:none!important;
+}
+#app .sidebar{min-height:100vh}
+#app .boot{padding:24px 20px!important;min-height:0!important}
+
+/* Mobile and tablet: toolbar is fixed to the actual viewport top.
+   JS measures its wrapped height so content begins directly underneath it. */
 @media(max-width:1050px){
-  body>#app>.app-shell{
+  html,body{width:100%!important;max-width:100%!important}
+  #app>.app-shell{
     display:block!important;
     grid-template-columns:minmax(0,1fr)!important;
     min-height:0!important;
   }
-  body>#app>.app-shell>.main{width:100%!important}
-  body>#app .topbar{
-    position:sticky!important;
-    top:0!important;
-    z-index:1000!important;
+  #app>.app-shell>.sidebar{display:none}
+  #app>.app-shell>.sidebar.open{
+    display:flex!important;
+    position:fixed!important;
+    z-index:11000!important;
+    inset:0 auto 0 0!important;
+    width:min(290px,82vw)!important;
+    height:100dvh!important;
+    min-height:0!important;
+    overflow-y:auto!important;
+    transform:translateX(0)!important;
   }
+  #app>.app-shell>.main{
+    width:100%!important;
+    min-width:0!important;
+    padding-top:var(--tyaara-header-height)!important;
+  }
+  #app .topbar{
+    position:fixed!important;
+    top:0!important;
+    left:0!important;
+    right:0!important;
+    z-index:10000!important;
+    display:flex!important;
+    flex-wrap:wrap!important;
+    align-items:center!important;
+    justify-content:space-between!important;
+    gap:8px!important;
+    width:100vw!important;
+    max-width:100vw!important;
+    min-height:0!important;
+    height:auto!important;
+    padding: max(10px,env(safe-area-inset-top)) 12px 10px!important;
+    margin:0!important;
+  }
+  #app .topbar>div:first-child{
+    display:flex!important;
+    align-items:center!important;
+    gap:8px!important;
+    min-height:48px!important;
+    min-width:0!important;
+  }
+  #app .topbar .actions{
+    display:flex!important;
+    align-items:center!important;
+    justify-content:flex-start!important;
+    flex-wrap:wrap!important;
+    gap:8px!important;
+    width:100%!important;
+    min-width:0!important;
+    margin:0!important;
+  }
+  #app .topbar .actions>.muted{display:none!important}
+  #app .topbar .actions>.top-refresh-btn{
+    position:static!important;
+    flex:0 0 46px!important;
+    width:46px!important;
+    height:46px!important;
+    min-width:46px!important;
+    margin:0!important;
+  }
+  #app .content{padding:14px 13px 24px!important}
+  #app .dashboard-view{padding:0!important}
+  #app .sidebar-backdrop{z-index:10990!important}
+}
+@media(max-width:600px){
+  #app .topbar{gap:7px!important;padding-left:10px!important;padding-right:10px!important}
+  #app .topbar .actions{gap:6px!important}
+  #app .content{padding:12px 10px 22px!important}
+  #app .dash-hero{padding:17px 16px!important}
+}
+@media(min-width:601px) and (max-width:1050px){
+  #app .content{padding:18px 20px 28px!important}
+}
+@media(min-width:1051px){
+  #app>.app-shell>.main{padding-top:0!important}
 }
