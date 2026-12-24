@@ -367,3 +367,23 @@ html,body{scroll-behavior:auto!important;overflow-anchor:none}
 #app>.app-shell{margin:0!important;padding:0!important;align-content:start!important;align-items:start!important}
 #app>.app-shell>.main{margin:0!important;padding:0!important;align-self:start!important;transform:none!important}
 #app .topbar{margin-top:0!important;transform:none!important;top:0}
+
+
+/* iOS Safari: stop elastic pull-down overscroll exposing a large blank area above the workspace. */
+html,body{
+ overscroll-behavior-y:none!important;
+ overscroll-behavior:none!important;
+}
+body{
+ min-height:100vh;
+ min-height:100dvh;
+}
+#app{
+ display:block;
+ position:relative;
+ inset-block-start:0!important;
+}
+#app>.app-shell{
+ position:relative;
+ inset-block-start:0!important;
+}
