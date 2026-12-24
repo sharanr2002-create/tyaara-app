@@ -16,7 +16,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const isAdmin=()=>membership?.role==='admin'; const perm=s=>isAdmin()?'full':(membership?.permissions?.[s]||'none'); const can=(s,l='view')=>{let p=perm(s);return p==='full'||(l==='view'&&['view','add','edit'].includes(p))||(l==='add'&&['add','edit'].includes(p))||(l==='edit'&&p==='edit')};
 function msg(t,kind='error'){return `<div class="${kind}">${esc(t)}</div>`}
 function loginView(error=''){ $('#app').innerHTML=`<div class="login-wrap"><form class="login" id="loginForm"><div class="brand brand-logo"><img src="icon.svg" alt="" width="38" height="38"><span>TYAARA</span></div><div class="sub">Event management workspace</div>${error?msg(error):''}<div class="field"><label>User ID</label><input name="username" type="text" required autocomplete="username" autocapitalize="characters" placeholder="e.g. OWNER001"></div><div class="field"><label>Password</label><input name="password" type="password" required autocomplete="current-password"></div><button class="btn" style="width:100%">Sign in</button><p class="footnote">Sign in with the User ID provided by your TYAARA administrator.</p></form></div>`;$('#loginForm').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);const b=e.target.querySelector('button');b.disabled=true;b.textContent='Signing in…';let response,body;try{response=await fetch(SUPABASE_URL+'/functions/v1/username-login',{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json','apikey':SUPABASE_PUBLISHABLE_KEY},body:JSON.stringify({username:String(f.get('username')).trim().toUpperCase(),password:f.get('password')})});body=await response.json()}catch(fetchError){loginView('Could not reach the TYAARA login server. Check your connection and try again.');return}if(!response.ok){const detail=[body?.error||body?.message,body?.diagnostic?.message,body?.diagnostic?.details,body?.diagnostic?.hint].filter(Boolean).join(' — ');loginView(detail||('Login server returned HTTP '+response.status+'.'));return}if(!body?.access_token||!body?.refresh_token){loginView(body?.error||'User ID sign-in did not return a session.');return}const data=body;const {error:sessionError}=await db.auth.setSession({access_token:data.access_token,refresh_token:data.refresh_token});if(sessionError){loginView('Sign-in failed. Please try again.');return}await boot()}}
-function withTimeout(promise,label,ms=12000){return Promise.race([promise,new Promise((_,reject)=>setTimeout(()=>reject(new Error(label+' timed out. Check your internet connection and reload.')),ms))])}
+function withTimeout(promise,label,ms=45000){let timer;return Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(label+' timed out. Your saved cloud records have not been deleted. Check your connection and retry, or sign in again.')),ms)})]).finally(()=>clearTimeout(timer))}
 function clearSessionWorkspace(){
  sessionEpoch++;
  user=null;membership=null;orgId=null;page='Dashboard';pageHistory.length=0;dataLoadIssues=[];
@@ -29,17 +29,17 @@ async function boot(){
  user=null;membership=null;orgId=null;page='Dashboard';pageHistory.length=0;
  rows={events:[],vendors:[],workers:[],transactions:[],memberships:[],workerFunds:[]};pendingWhatsAppPdfFile=null;
  try{
-  const sessionResult=await withTimeout(db.auth.getSession(),'Session check');
+  const sessionResult=await withTimeout(db.auth.getSession(),'Session check',45000);
   if(epoch!==sessionEpoch)return;
   user=sessionResult.data?.session?.user||null;
   if(!user){clearSessionWorkspace();loginView();return}
   const authenticatedUserId=user.id;
-  const result=await withTimeout(db.from('org_memberships').select('id,org_id,user_id,username,display_name,role,active,permissions').eq('user_id',authenticatedUserId).eq('active',true).limit(1).maybeSingle(),'Workspace access check');
+  const result=await withTimeout(db.from('org_memberships').select('id,org_id,user_id,username,display_name,role,active,permissions').eq('user_id',authenticatedUserId).eq('active',true).limit(1).maybeSingle(),'Workspace access check',30000);
   if(epoch!==sessionEpoch)return;
   if(result.error||!result.data){clearSessionWorkspace();await db.auth.signOut({scope:'local'});loginView(result.error?.message||'No active TYAARA membership was found. Ask the administrator to add your membership.');return}
   membership=result.data;orgId=result.data.org_id;
   const activeOrgId=orgId;
-  await withTimeout(loadAll(epoch,activeOrgId),'Workspace data loading',20000);
+  await withTimeout(loadAll(epoch,activeOrgId),'Workspace data loading',60000);
   if(epoch!==sessionEpoch)return;
   page='Dashboard';pageHistory.length=0;
   render();startNotificationRefresh();
@@ -48,8 +48,8 @@ async function boot(){
   console.error('TYAARA startup failed:',error);
   clearSessionWorkspace();
   const root=$('#app');
-  if(root)root.innerHTML='<div class="login-wrap"><div class="login"><div class="brand brand-logo"><img src="icon.svg" alt="" width="38" height="38"><span>TYAARA</span></div><h2>Workspace could not load</h2><p>'+esc(error?.message||'An unexpected startup error occurred.')+'</p><button class="btn" id="retryBoot" style="width:100%">Try again</button><p class="footnote">Your previous workspace screen and records have been cleared.</p></div></div>';
-  $('#retryBoot')?.addEventListener('click',()=>location.reload());
+  if(root)root.innerHTML='<div class="login-wrap"><div class="login"><div class="brand brand-logo"><img src="icon.svg" alt="" width="38" height="38"><span>TYAARA</span></div><h2>Workspace could not load</h2><p>'+esc(error?.message||'An unexpected startup error occurred.')+'</p><button class="btn" id="retryBoot" style="width:100%">Try again</button><p class="footnote">Your cloud business records, accounts and transactions have not been deleted. Only this temporary screen was cleared while the session check was waiting.</p></div></div>';
+  $('#retryBoot')?.addEventListener('click',()=>boot());
  }
 }
 async function loadAll(epoch=sessionEpoch,activeOrgId=orgId){
