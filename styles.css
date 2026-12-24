@@ -359,3 +359,11 @@ body,.main{background:#f7f2f3;color:#2d1b22}
 .dash-section-title h2,.dash-panel-heading h2{color:#54152b!important}
 @media(max-width:1050px){.sidebar{border-right:1px solid #a45c73!important;box-shadow:14px 0 36px rgba(35,3,15,.38)!important}.sidebar .nav button{min-height:46px}}
 @media(prefers-reduced-motion:reduce){.sidebar .nav button,.btn,.btn.gold{transition:none!important}}
+
+
+/* iOS Safari: prevent restored scroll position from leaving the app header below a blank viewport. */
+html,body{scroll-behavior:auto!important;overflow-anchor:none}
+#app{min-height:100vh;min-height:100dvh;margin:0!important;padding:0!important}
+#app>.app-shell{margin:0!important;padding:0!important;align-content:start!important;align-items:start!important}
+#app>.app-shell>.main{margin:0!important;padding:0!important;align-self:start!important;transform:none!important}
+#app .topbar{margin-top:0!important;transform:none!important;top:0}
