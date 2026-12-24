@@ -174,3 +174,83 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}.boot{padding:40
 
 /* P&L Accounts dashboard shortcut */
 .pnl-dashboard-card{appearance:none;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;position:relative;grid-template-columns:42px minmax(0,1fr);border:1px solid var(--line);background:#fff}.pnl-dashboard-card:hover{border-color:#c6a45d;box-shadow:0 5px 18px rgba(20,40,60,.10);transform:translateY(-1px)}.pnl-dashboard-card:focus-visible{outline:3px solid #c6a45d;outline-offset:3px}.pnl-dashboard-card strong{font-size:16px;color:#17324b}.pnl-card-caption{grid-column:2;color:var(--muted);font-size:11px;line-height:1.35}.pnl-summary{grid-template-columns:repeat(3,minmax(0,1fr))}.pnl-summary .pnl-loss strong{color:#b42335}@media(max-width:600px){.pnl-dashboard-card{padding:11px 9px}.pnl-card-caption{font-size:9px}.pnl-summary{grid-template-columns:1fr}}
+
+
+/* TYAARA A/C — unified premium dashboard palette */
+:root{
+ --navy:#14283f;--navy2:#294760;--gold:#c7a45d;--paper:#f3f0e8;
+ --ink:#1b2b3e;--muted:#68778a;--line:#e6e0d4;
+}
+body{background:#f3f0e8;color:#1b2b3e}
+.main{background:#f3f0e8}
+.topbar{background:#fffdf8;border-bottom-color:#e6e0d4}
+.content{max-width:1440px}
+.dash-hero{
+ background:linear-gradient(118deg,#13263c 0%,#203e59 58%,#31536b 100%);
+ border:1px solid #304c64;border-radius:20px;padding:25px 28px;
+ box-shadow:0 12px 30px rgba(20,40,63,.13)
+}
+.dash-eyebrow{color:#e2c989;letter-spacing:2.2px}
+.dash-hero h1{font-size:clamp(25px,3vw,34px);letter-spacing:.3px;font-weight:800}
+.dash-hero p{color:#d7e0e8;font-size:13px}
+.dash-date{background:#ffffff13;border:1px solid #ffffff2b;color:#f8f4e9;border-radius:10px}
+.dash-section{margin-bottom:23px}
+.dash-section-title{margin-bottom:12px}
+.dash-section-title h2{font-size:16px;font-weight:750;letter-spacing:.1px;color:#1a3048}
+.dash-section-title span{color:#7b8795;font-size:11px}
+.dash-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.dash-card{
+ min-height:88px;padding:17px 18px;border:1px solid #e7e1d6;border-radius:15px;
+ background:#fffdf8;box-shadow:0 4px 13px rgba(30,45,60,.055);
+ transition:transform .16s ease,box-shadow .16s ease
+}
+.dash-card:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(30,45,60,.09)}
+.dash-icon{width:36px;height:36px;border-radius:11px;font-size:16px}
+.dash-label{font-size:12px;color:#68778a;font-weight:650}
+.dash-card strong{font-size:clamp(17px,2vw,22px);font-weight:780;color:#1a3048}
+.dash-card.income{background:#f1f7f2;border-color:#dcebe0;border-bottom:3px solid #579477}
+.dash-card.income .dash-icon{background:#deeee3;color:#34775b}
+.dash-card.expense{background:#fbf1ef;border-color:#f0dfdb;border-bottom:3px solid #c47b70}
+.dash-card.expense .dash-icon{background:#f4e1dc;color:#a95b51}
+.dash-card.balance{background:#f8f4e8;border-color:#eee5ce;border-bottom:3px solid #c5a45d}
+.dash-card.balance .dash-icon{background:#eee5cc;color:#8d6c2c}
+.dash-card.pending{background:#eff3f9;border-color:#dfe7f1;border-bottom:3px solid #7795b8}
+.dash-card.pending .dash-icon{background:#e0e9f4;color:#55789e}
+/* Operations are deliberately one coordinated family, not four unrelated colours. */
+.dash-section:nth-of-type(2) .dash-card{
+ background:#fffdf8;border:1px solid #e5e0d6;border-bottom:3px solid #b8a06c;
+}
+.dash-section:nth-of-type(2) .dash-card .dash-icon{
+ background:#f1ecdf;color:#806b3f
+}
+.dash-section:nth-of-type(2) .dash-card strong{color:#20374e}
+.dash-section:nth-of-type(2) .dash-card:hover{border-color:#cbb477}
+.dash-panel{
+ background:#fffdf8;border:1px solid #e6e0d4;border-radius:17px;
+ box-shadow:0 5px 17px rgba(30,45,60,.055);padding:20px
+}
+.dash-panel-heading h2{font-size:16px;font-weight:750;color:#1a3048}
+.dash-panel-heading p{color:#748194}
+.pdf-mark{background:#f5eadf;color:#9b5b45;border:1px solid #ead7c5}
+.dash-date-fields .field label{font-size:12px;color:#68778a}
+.dash-date-fields .field input{background:#fff;border-color:#e3dfd5;border-radius:11px;min-height:43px}
+.dash-panel .btn.gold{background:#c7a45d;color:#17283b}
+.dash-panel .btn.soft{background:#eef1f4;color:#233b52;border:1px solid #e1e5e9}
+.recent-panel table th{background:#f6f3ec;color:#66758a}
+.recent-panel table td{color:#24364a}
+.pnl-dashboard-card{background:#f8f4e8!important;border:1px solid #eee5ce!important;border-bottom:3px solid #c5a45d!important}
+.pnl-dashboard-card .dash-icon{background:#eee5cc!important;color:#8d6c2c!important}
+@media(max-width:900px){
+ .content{padding:16px 13px}
+ .dash-hero{padding:21px;border-radius:17px}
+ .dash-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:520px){
+ .dash-hero{padding:18px 17px}
+ .dash-hero h1{font-size:25px}
+ .dash-card{min-height:82px;padding:12px 10px;grid-template-columns:29px minmax(0,1fr);column-gap:8px}
+ .dash-icon{width:29px;height:29px}
+ .dash-label{font-size:10px}
+ .dash-card strong{font-size:17px}
+ .dash-panel{padding:15px}
+}
