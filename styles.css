@@ -487,3 +487,37 @@ body>#app .content{width:100%!important;max-width:1440px!important;min-width:0!i
 }
 @media(min-width:1051px){body>#app>.app-shell>.sidebar{min-height:100vh!important}}
 input[type="range"],.drag-handle,[data-drag-handle],[data-resize-handle]{display:none!important}
+
+
+/* v115: disable iOS/tablet rubber-band pull-down and keep the workspace header pinned at the top. */
+html,body{
+  overscroll-behavior-y:none!important;
+  overscroll-behavior-block:none!important;
+}
+body{
+  overscroll-behavior-y:none!important;
+}
+body>#app>.app-shell>.main{
+  overflow:visible!important;
+  align-self:start!important;
+}
+body>#app .topbar{
+  position:-webkit-sticky!important;
+  position:sticky!important;
+  top:0!important;
+  inset-block-start:0!important;
+  z-index:1000!important;
+  align-self:start!important;
+  background:#fff!important;
+  box-shadow:0 2px 8px rgba(23,34,53,.06);
+}
+@media(max-width:1050px){
+  body>#app .topbar{
+    position:-webkit-sticky!important;
+    position:sticky!important;
+    top:0!important;
+    z-index:1000!important;
+    padding-top:max(10px,env(safe-area-inset-top))!important;
+  }
+}
+/* Keep normal page scrolling enabled; only the elastic pull-down bounce is disabled. */
