@@ -620,3 +620,6 @@ input[type="range"],.drag-handle,[data-drag-handle],[data-resize-handle]{display
 @media(max-width:420px){
   #app .dashboard-view{padding:10px 10px 22px!important}
 }
+
+/* v119: header stays in normal document flow; never reserve a duplicate header-height spacer. */
+.main{padding-top:0!important}
