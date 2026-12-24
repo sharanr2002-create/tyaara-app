@@ -790,3 +790,25 @@ async function generateFinancialPDF(mode='share',recipient=null,chatWindow=null)
 
 function exportCsv(){const fields=['transaction_date','transaction_type','payee','category','amount','payment_mode','description','status'];const lines=[fields.join(','),...rows.transactions.map(r=>fields.map(k=>'"'+String(r[k]??'').replace(/"/g,'""')+'"').join(','))];const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([lines.join('\n')],{type:'text/csv'}));a.download='tyaara-transactions.csv';a.click();URL.revokeObjectURL(a.href)}
 if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=114',{updateViaCache:'none'}).catch(()=>{}));boot();
+
+
+/* v116 iOS Safari pull-down guard: prevent only top-edge downward rubber-band.
+   Normal vertical page scrolling and all taps remain enabled. */
+(function installTyaaraTopEdgeGuard(){
+ if(window.__tyaaraTopEdgeGuardInstalled)return;
+ window.__tyaaraTopEdgeGuardInstalled=true;
+ var startY=0;
+ document.addEventListener('touchstart',function(event){
+   if(event.touches&&event.touches.length===1)startY=event.touches[0].clientY;
+ },{passive:true,capture:true});
+ document.addEventListener('touchmove',function(event){
+   if(!event.touches||event.touches.length!==1)return;
+   var currentY=event.touches[0].clientY;
+   var movingDown=currentY>startY;
+   var rootAtTop=(window.scrollY<=0)&&
+     ((document.scrollingElement&&document.scrollingElement.scrollTop<=0)||
+      (document.documentElement.scrollTop<=0));
+   if(movingDown&&rootAtTop)event.preventDefault();
+   startY=currentY;
+ },{passive:false,capture:true});
+})();
