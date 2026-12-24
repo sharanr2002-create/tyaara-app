@@ -168,3 +168,40 @@ th{background:#faf4f6;color:#765e68;font-weight:750}
    line-height:1.4!important;
  }
 }
+
+
+/* v131: compact mobile drawer at 100% browser zoom. Exact shell() selectors. */
+@media screen and (max-width: 1050px) {
+  #app .app-shell > aside#sidebar.sidebar.open {
+    width: 235px !important; min-width: 235px !important;
+    max-width: min(235px, 70vw) !important;
+    padding: 12px 8px !important; gap: 12px !important;
+  }
+  #app .app-shell > aside#sidebar.sidebar.open > .brand.brand-logo {
+    display:flex !important; align-items:center !important; gap:8px !important;
+    padding:8px 6px 12px !important; font-size:19px !important; letter-spacing:1.4px !important;
+  }
+  #app .app-shell > aside#sidebar.sidebar.open > .brand.brand-logo img {
+    width:32px !important; height:32px !important; flex:0 0 32px !important;
+  }
+  #app .app-shell > aside#sidebar.sidebar.open > .nav {
+    display:grid !important; gap:6px !important; padding:4px 3px !important;
+  }
+  #app .app-shell > aside#sidebar.sidebar.open > .nav > button {
+    display:flex !important; align-items:center !important; gap:9px !important;
+    width:100% !important; min-height:38px !important; padding:7px 9px !important;
+    border-radius:9px !important; font-size:12px !important; line-height:1.2 !important;
+  }
+  #app .app-shell > aside#sidebar.sidebar.open > .nav > button > .nav-icon {
+    display:inline-flex !important; align-items:center !important; justify-content:center !important;
+    width:12px !important; min-width:12px !important; flex:0 0 12px !important;
+    font-size:9px !important; line-height:1 !important;
+  }
+  #app .app-shell > aside#sidebar.sidebar.open > .nav > button > .nav-label {
+    font-size:12px !important; line-height:1.2 !important;
+  }
+  #app .app-shell > aside#sidebar.sidebar.open > .side-foot {
+    margin:auto 3px 4px !important; padding:8px !important;
+    font-size:10px !important; line-height:1.35 !important;
+  }
+}
