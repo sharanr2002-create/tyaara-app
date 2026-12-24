@@ -1,0 +1,33 @@
+/* TYAARA v142 — extend sidebar background to full viewport height */
+#app > .app-shell {
+  align-items: stretch !important;
+  min-height: 100vh !important;
+  min-height: 100dvh !important;
+}
+#app > .app-shell > .sidebar {
+  box-sizing: border-box !important;
+  min-height: 100vh !important;
+  min-height: 100dvh !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+  align-self: stretch !important;
+  background: #101114 !important;
+  background-image: linear-gradient(165deg,#101114 0%,#17191e 58%,#090a0c 100%) !important;
+}
+@media (min-width: 1051px) {
+  #app > .app-shell > .sidebar {
+    position: sticky !important;
+    top: 0 !important;
+    align-self: start !important;
+  }
+}
+/* If the navigation is opened as a drawer on smaller screens, keep it viewport-tall. */
+@media (max-width: 1050px) {
+  #app > .app-shell > .sidebar,
+  #app > .app-shell > .sidebar.open {
+    min-height: 100vh !important;
+    min-height: 100dvh !important;
+    height: 100vh !important;
+    height: 100dvh !important;
+  }
+}
