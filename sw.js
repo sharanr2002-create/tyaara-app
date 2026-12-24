@@ -5,7 +5,7 @@ self.addEventListener('activate',event=>event.waitUntil((async()=>{const keys=aw
 self.addEventListener('fetch',event=>{
  if(event.request.method!=='GET'||new URL(event.request.url).origin!==self.location.origin)return;
  const path=new URL(event.request.url).pathname;
- const critical=event.request.mode==='navigate'||/\\/(app(?:-v\\d+)?\\.js|index\\.html)$/.test(path)||/\\/styles\\.css$/.test(path);
+ const critical=event.request.mode==='navigate'||/\/(app(?:-v\d+)?\.js|index\.html)$/.test(path)||/\/styles\.css$/.test(path);
  if(critical){
   event.respondWith((async()=>{const cache=await caches.open(CACHE);try{const response=await fetch(event.request,{cache:'no-store'});if(response&&response.ok)await cache.put(event.request,response.clone());return response;}catch(error){const cached=await cache.match(event.request,{ignoreSearch:true});if(cached)return cached;throw error;}})());
  }else{
