@@ -387,3 +387,10 @@ body{
  position:relative;
  inset-block-start:0!important;
 }
+
+/* Compact startup placeholder: never reserve a large blank viewport above the app. */
+.boot{padding:24px 20px!important;min-height:0!important}
+.data-load-warning{margin:0 0 16px;padding:14px 16px;border:1px solid #d9a7b2;border-left:5px solid #8b2947;border-radius:12px;background:#fff0f3;color:#54152b;overflow-wrap:anywhere}
+.data-load-warning strong{display:block;font-size:14px;margin-bottom:6px}
+.data-load-warning p{font-size:12px;line-height:1.5;margin:0 0 10px;white-space:normal}
+.data-load-warning .btn{min-height:40px}
