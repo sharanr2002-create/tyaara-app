@@ -122,10 +122,20 @@ Deno.serve(async (req) => {
       if (!eventId) return json({ error: "Event ID is required." }, 400);
       const trustedOrgId = callerMembership.org_id;
       const { data: existingEvent, error: eventLookupError } = await admin.from("events")
-        .select("id,org_id,name").eq("id", eventId).eq("org_id", trustedOrgId).maybeSingle();
+        .select("*").eq("id", eventId).eq("org_id", trustedOrgId).maybeSingle();
       if (eventLookupError) {
-        console.error("Event lookup failed", eventLookupError.message);
-        return json({ error: "Could not load this event for removal." }, 500);
+        console.error("Event lookup failed", {
+          code: eventLookupError.code,
+          message: eventLookupError.message,
+          details: eventLookupError.details,
+          hint: eventLookupError.hint,
+        });
+        return json({
+          error: "Event lookup failed (" + (eventLookupError.code || "database") + "): " +
+            (eventLookupError.message || "Unknown database error") +
+            (eventLookupError.hint ? " Hint: " + eventLookupError.hint : "") +
+            ". Nothing was deleted."
+        }, 500);
       }
       if (!existingEvent) return json({ error: "Event not found in this organization." }, 404);
 
