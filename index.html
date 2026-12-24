@@ -1,24 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#54152b"><meta name="description" content="TYAARA event and finance management"><link rel="manifest" href="manifest.webmanifest?v=100"><link rel="icon" type="image/svg+xml" href="icon.svg?v=100"><link rel="apple-touch-icon" href="icon.svg?v=80"><link rel="stylesheet" href="styles.css?v=105"><title>TYAARA</title></head><body><div id="app"><div class="boot">TYAARA<br><small>Connecting securely…</small></div></div><script>
-(function(){
- // iOS Safari can rubber-band the entire document downward at scroll position 0.
- // Prevent only that downward overscroll; normal upward page scrolling remains available.
- var touchY=null;
- document.addEventListener('touchstart',function(e){
-   if(e.touches&&e.touches.length===1)touchY=e.touches[0].clientY;
- },{passive:true});
- document.addEventListener('touchmove',function(e){
-   if(touchY===null||!e.touches||e.touches.length!==1)return;
-   var nextY=e.touches[0].clientY,delta=nextY-touchY;
-   var root=document.scrollingElement||document.documentElement;
-   if(root.scrollTop<=0&&delta>0)e.preventDefault();
-   touchY=nextY;
- },{passive:false});
- document.addEventListener('touchend',function(){touchY=null},{passive:true});
- document.addEventListener('touchcancel',function(){touchY=null},{passive:true});
- window.addEventListener('pageshow',function(e){
-   if(e.persisted)window.scrollTo(0,0);
- });
-})();
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#54152b"><meta name="description" content="TYAARA event and finance management"><link rel="manifest" href="manifest.webmanifest?v=100"><link rel="icon" type="image/svg+xml" href="icon.svg?v=100"><link rel="apple-touch-icon" href="icon.svg?v=80"><link rel="stylesheet" href="styles.css?v=104"><title>TYAARA</title></head><body><div id="app"><div class="boot">TYAARA<br><small>Connecting securely…</small></div></div><script>
 (function(){
  function showError(message){var root=document.getElementById('app');if(root)root.innerHTML='<div class="login-wrap"><div class="login"><div class="brand">TYAARA</div><h2>Unable to start TYAARA</h2><p>'+String(message).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})+'</p><button class="btn" onclick="location.reload()" style="width:100%">Try again</button><p class="footnote">Check your internet connection and reload this page.</p></div></div>'}
  function loadApp(){if(!window.supabase||typeof window.supabase.createClient!=='function'){showError('The secure database library loaded without its required API. Please reload the page.');return}var app=document.createElement('script');app.src='app-v100.js?v=102';app.onerror=function(){showError('The TYAARA app file could not be downloaded. Please reload.');};document.body.appendChild(app)}
