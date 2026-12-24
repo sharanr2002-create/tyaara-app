@@ -560,3 +560,44 @@ body>#app .topbar{
  body>#app>.app-shell>.main{padding-top:64px!important}
 }
 html,body{overscroll-behavior:none!important;overscroll-behavior-y:none!important}
+
+
+/* v117: single authoritative responsive layout. Header stays at viewport top;
+   document remains normally scrollable, with no elastic pull-down gap. */
+:root{--tyaara-fixed-bar:68px}
+html,body{
+ margin:0!important;padding:0!important;width:100%!important;max-width:100%!important;
+ min-height:100%!important;height:auto!important;overflow-x:hidden!important;
+ overscroll-behavior-y:none!important;overscroll-behavior-block:none!important;
+ scroll-behavior:auto!important;
+}
+body{position:relative!important;transform:none!important}
+#app{display:block!important;position:relative!important;inset:auto!important;width:100%!important;
+ min-height:100vh!important;min-height:100dvh!important;margin:0!important;padding:0!important}
+#app>.app-shell{margin:0!important;padding:0!important;align-items:start!important;align-content:start!important}
+#app>.app-shell>.main{min-width:0!important;width:100%!important;max-width:100%!important;
+ margin:0!important;padding-top:var(--tyaara-fixed-bar)!important;overflow:visible!important}
+#app .topbar{
+ position:fixed!important;top:0!important;inset-block-start:0!important;
+ left:235px!important;right:0!important;width:auto!important;
+ min-height:var(--tyaara-fixed-bar)!important;height:auto!important;
+ margin:0!important;z-index:10000!important;box-sizing:border-box!important;
+ background:#fffafb!important;box-shadow:0 3px 14px rgba(45,10,25,.12)!important
+}
+#app .boot{padding:24px 20px!important;min-height:0!important}
+@media(max-width:1050px){
+ :root{--tyaara-fixed-bar:116px}
+ #app>.app-shell{display:block!important;min-height:100dvh!important}
+ #app>.app-shell>.main{padding-top:var(--tyaara-fixed-bar)!important}
+ #app .topbar{left:0!important;right:0!important;width:100%!important;
+  padding-top:max(10px,env(safe-area-inset-top))!important;
+  padding-right:14px!important;padding-bottom:10px!important;padding-left:14px!important;
+  align-content:center!important}
+ #app .topbar>div:first-child{min-height:44px!important}
+ #app .topbar .actions{min-height:42px!important}
+}
+@media(min-width:1051px){
+ #app>.app-shell{display:grid!important;grid-template-columns:235px minmax(0,1fr)!important}
+ #app>.app-shell>.main{padding-top:var(--tyaara-fixed-bar)!important}
+}
+input[type="range"],.drag-handle,[data-drag-handle],[data-resize-handle]{display:none!important}
