@@ -3,7 +3,12 @@ const SUPABASE_URL='https://ycvrsdqaaejsbhomtxzx.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_tuG4FRzmIvg1X4eSuKhlnA_hPaFC4G6';
 const {createClient}=supabase;
 // Avoid stale Web Locks on suspended Safari/iPadOS tabs blocking auth.getSession().
-const tyaaraAuthLock=async(_name,_acquireTimeout,fn)=>await fn();
+let tyaaraAuthQueue=Promise.resolve();
+const tyaaraAuthLock=async(_name,_acquireTimeout,fn)=>{
+ const operation=tyaaraAuthQueue.then(fn,fn);
+ tyaaraAuthQueue=operation.then(()=>undefined,()=>undefined);
+ return await operation;
+};
 const db=createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{
  autoRefreshToken:true,persistSession:true,detectSessionInUrl:false,flowType:'pkce',lock:tyaaraAuthLock
 }});
@@ -34,17 +39,17 @@ async function boot(){
  user=null;membership=null;orgId=null;page='Dashboard';pageHistory.length=0;
  rows={events:[],vendors:[],workers:[],transactions:[],memberships:[],workerFunds:[]};pendingWhatsAppPdfFile=null;
  try{
-  const sessionResult=await withTimeout(db.auth.getSession(),'Session check',45000);
+  const sessionResult=await withTimeout(db.auth.getSession(),'Session check',90000);
   if(epoch!==sessionEpoch)return;
   user=sessionResult.data?.session?.user||null;
   if(!user){clearSessionWorkspace();loginView();return}
   const authenticatedUserId=user.id;
-  const result=await withTimeout(db.from('org_memberships').select('id,org_id,user_id,username,display_name,role,active,permissions').eq('user_id',authenticatedUserId).eq('active',true).limit(1).maybeSingle(),'Workspace access check',30000);
+  const result=await withTimeout(db.from('org_memberships').select('id,org_id,user_id,username,display_name,role,active,permissions').eq('user_id',authenticatedUserId).eq('active',true).limit(1).maybeSingle(),'Workspace access check',60000);
   if(epoch!==sessionEpoch)return;
   if(result.error||!result.data){clearSessionWorkspace();await db.auth.signOut({scope:'local'});loginView(result.error?.message||'No active TYAARA membership was found. Ask the administrator to add your membership.');return}
   membership=result.data;orgId=result.data.org_id;
   const activeOrgId=orgId;
-  await withTimeout(loadAll(epoch,activeOrgId),'Workspace data loading',60000);
+  await withTimeout(loadAll(epoch,activeOrgId),'Workspace data loading',120000);
   if(epoch!==sessionEpoch)return;
   page='Dashboard';pageHistory.length=0;
   render();startNotificationRefresh();
@@ -789,7 +794,10 @@ async function generateFinancialPDF(mode='share',recipient=null,chatWindow=null)
 }
 
 function exportCsv(){const fields=['transaction_date','transaction_type','payee','category','amount','payment_mode','description','status'];const lines=[fields.join(','),...rows.transactions.map(r=>fields.map(k=>'"'+String(r[k]??'').replace(/"/g,'""')+'"').join(','))];const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([lines.join('\n')],{type:'text/csv'}));a.download='tyaara-transactions.csv';a.click();URL.revokeObjectURL(a.href)}
-if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=116',{updateViaCache:'none'}).catch(()=>{}));boot();
+if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=117',{updateViaCache:'none'}).catch(()=>{}));
+try{if('scrollRestoration'in history)history.scrollRestoration='manual'}catch(_){}
+window.addEventListener('pageshow',()=>{if(window.scrollY>0)window.scrollTo(0,0)});
+boot();
 
 
 /* v116 iOS Safari pull-down guard: prevent only top-edge downward rubber-band.
