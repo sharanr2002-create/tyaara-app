@@ -563,3 +563,26 @@ body{
 @media(min-width:1051px){
   #app>.app-shell>.main{padding-top:0!important}
 }
+
+
+/* v124: remove the false spacer under the fixed toolbar.
+   Keep the toolbar in normal document flow and sticky while scrolling. */
+@media(max-width:1050px){
+  #app>.app-shell>.main{
+    padding-top:0!important;
+    margin-top:0!important;
+  }
+  #app .topbar{
+    position:sticky!important;
+    top:0!important;
+    left:auto!important;
+    right:auto!important;
+    width:100%!important;
+    max-width:100%!important;
+    margin:0!important;
+    transform:none!important;
+  }
+  #app .content{
+    margin-top:0!important;
+  }
+}
