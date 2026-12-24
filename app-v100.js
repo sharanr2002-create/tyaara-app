@@ -1,7 +1,12 @@
 /* TYAARA cloud PWA. Browser uses only the Supabase publishable key; RLS is the security boundary. */
 const SUPABASE_URL='https://ycvrsdqaaejsbhomtxzx.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_tuG4FRzmIvg1X4eSuKhlnA_hPaFC4G6';
-const {createClient}=supabase; const db=createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
+const {createClient}=supabase;
+// Avoid stale Web Locks on suspended Safari/iPadOS tabs blocking auth.getSession().
+const tyaaraAuthLock=async(_name,_acquireTimeout,fn)=>await fn();
+const db=createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{
+ autoRefreshToken:true,persistSession:true,detectSessionInUrl:false,flowType:'pkce',lock:tyaaraAuthLock
+}});
 const $=s=>document.querySelector(s); const money=n=>'₹'+Number(n||0).toLocaleString('en-IN',{maximumFractionDigits:2});
 const formatFundDate=value=>{if(!value)return '—';const raw=String(value);const dateOnly=/^\d{4}-\d{2}-\d{2}$/.test(raw);const d=new Date(dateOnly?raw+'T00:00:00+05:30':raw);if(Number.isNaN(d.getTime()))return esc(raw);return new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',day:'2-digit',month:'short',year:'numeric'}).format(d)};
 const formatFundDateTime=value=>{if(!value)return '—';const d=new Date(value);if(Number.isNaN(d.getTime()))return esc(String(value));return new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:true}).format(d)+' IST'};
@@ -48,8 +53,8 @@ async function boot(){
   console.error('TYAARA startup failed:',error);
   clearSessionWorkspace();
   const root=$('#app');
-  if(root)root.innerHTML='<div class="login-wrap"><div class="login"><div class="brand brand-logo"><img src="icon.svg" alt="" width="38" height="38"><span>TYAARA</span></div><h2>Workspace could not load</h2><p>'+esc(error?.message||'An unexpected startup error occurred.')+'</p><button class="btn" id="retryBoot" style="width:100%">Try again</button><p class="footnote">Your cloud business records, accounts and transactions have not been deleted. Only this temporary screen was cleared while the session check was waiting.</p></div></div>';
-  $('#retryBoot')?.addEventListener('click',()=>boot());
+  if(root)root.innerHTML='<div class="login-wrap"><div class="login"><div class="brand brand-logo"><img src="icon.svg" alt="" width="38" height="38"><span>TYAARA</span></div><h2>Workspace could not load</h2><p>'+esc(error?.message||'An unexpected startup error occurred.')+'</p><button class="btn" id="retryBoot" style="width:100%">Try again</button><button class="btn soft" id="returnLogin" type="button" style="width:100%;margin-top:10px">Return to sign in</button><p class="footnote">Your saved cloud business records, accounts and transactions are untouched. This only restarts the browser session check.</p></div></div>';
+  $('#retryBoot')?.addEventListener('click',()=>boot());$('#returnLogin')?.addEventListener('click',()=>{clearSessionWorkspace();loginView();});
  }
 }
 async function loadAll(epoch=sessionEpoch,activeOrgId=orgId){
@@ -784,4 +789,4 @@ async function generateFinancialPDF(mode='share',recipient=null,chatWindow=null)
 }
 
 function exportCsv(){const fields=['transaction_date','transaction_type','payee','category','amount','payment_mode','description','status'];const lines=[fields.join(','),...rows.transactions.map(r=>fields.map(k=>'"'+String(r[k]??'').replace(/"/g,'""')+'"').join(','))];const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([lines.join('\n')],{type:'text/csv'}));a.download='tyaara-transactions.csv';a.click();URL.revokeObjectURL(a.href)}
-if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=112',{updateViaCache:'none'}).catch(()=>{}));boot();
+if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=114',{updateViaCache:'none'}).catch(()=>{}));boot();
