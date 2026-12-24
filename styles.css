@@ -404,3 +404,56 @@ body{position:relative!important;inset:auto!important;transform:none!important}
 @media(max-width:1050px){#app>.app-shell{display:block!important;min-height:0!important}#app>.app-shell>.main{width:100%!important}}
 #app .topbar{position:relative!important;top:0!important;inset-block-start:0!important;margin-block-start:0!important}
 .boot{padding:24px 20px!important;min-height:0!important}
+
+
+/* v110: remove viewport-sized blank gaps and restore normal document flow. */
+html,body{
+  height:auto!important;
+  min-height:0!important;
+  overflow-x:hidden!important;
+  overflow-y:auto!important;
+  overscroll-behavior-y:auto!important;
+}
+body{position:static!important;inset:auto!important;transform:none!important}
+#app{
+  display:block!important;
+  position:static!important;
+  width:100%!important;
+  height:auto!important;
+  min-height:0!important;
+  margin:0!important;
+  padding:0!important;
+  transform:none!important;
+}
+#app>.app-shell{
+  display:grid!important;
+  grid-template-columns:235px minmax(0,1fr)!important;
+  align-items:start!important;
+  align-content:start!important;
+  position:static!important;
+  width:100%!important;
+  height:auto!important;
+  min-height:0!important;
+  margin:0!important;
+  padding:0!important;
+  transform:none!important;
+}
+#app>.app-shell>.main{
+  display:block!important;
+  position:static!important;
+  width:100%!important;
+  min-width:0!important;
+  max-width:100%!important;
+  height:auto!important;
+  min-height:0!important;
+  margin:0!important;
+  padding:0!important;
+  transform:none!important;
+}
+#app .topbar{position:relative!important;top:auto!important;inset:auto!important}
+.transaction-editor textarea{resize:none!important}
+input[type="range"],.drag-handle,[data-drag-handle],[data-resize-handle]{display:none!important}
+@media(max-width:1050px){
+  #app>.app-shell{display:block!important;min-height:0!important}
+  #app>.app-shell>.main{width:100%!important}
+}
