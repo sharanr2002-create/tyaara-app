@@ -1,0 +1,35 @@
+/* TYAARA v143 — full-height maroon sidebar, including the lower empty area */
+#app > .app-shell {
+  align-items: stretch !important;
+  min-height: 100vh !important;
+  min-height: 100dvh !important;
+}
+#app > .app-shell > .sidebar {
+  box-sizing: border-box !important;
+  min-height: 100vh !important;
+  min-height: 100dvh !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+  align-self: stretch !important;
+  background: linear-gradient(155deg,#3a0b1d 0%,#59172f 38%,#762641 68%,#360a1b 100%) !important;
+  background-color: #54152b !important;
+}
+#app > .app-shell > .sidebar::before {
+  background: linear-gradient(180deg,#e3c18a,#9b5b70 45%,#d7b77d) !important;
+}
+@media (min-width: 1051px) {
+  #app > .app-shell > .sidebar {
+    position: sticky !important;
+    top: 0 !important;
+    align-self: start !important;
+  }
+}
+@media (max-width: 1050px) {
+  #app > .app-shell > .sidebar,
+  #app > .app-shell > .sidebar.open {
+    min-height: 100vh !important;
+    min-height: 100dvh !important;
+    height: 100vh !important;
+    height: 100dvh !important;
+  }
+}
