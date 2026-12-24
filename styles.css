@@ -601,3 +601,22 @@ body{position:relative!important;transform:none!important}
  #app>.app-shell>.main{padding-top:var(--tyaara-fixed-bar)!important}
 }
 input[type="range"],.drag-handle,[data-drag-handle],[data-resize-handle]{display:none!important}
+
+
+/* v118: dashboard follows the measured fixed header; no viewport-height spacer. */
+#app .dashboard-view{
+  display:block!important;
+  width:100%!important;
+  min-width:0!important;
+  min-height:0!important;
+  height:auto!important;
+  margin:0 auto!important;
+  padding:14px 22px 28px!important;
+  transform:none!important;
+}
+@media(max-width:1050px){
+  #app .dashboard-view{padding:12px 13px 24px!important}
+}
+@media(max-width:420px){
+  #app .dashboard-view{padding:10px 10px 22px!important}
+}
