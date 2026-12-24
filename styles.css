@@ -457,3 +457,13 @@ input[type="range"],.drag-handle,[data-drag-handle],[data-resize-handle]{display
   #app>.app-shell{display:block!important;min-height:0!important}
   #app>.app-shell>.main{width:100%!important}
 }
+
+
+/* v111 iOS/tablet root-scroll repair: body must NOT become a second scroll container. */
+html{display:block!important;width:100%!important;height:auto!important;min-height:100%!important;overflow-x:hidden!important;overflow-y:scroll!important;position:static!important}
+body{display:block!important;width:100%!important;height:auto!important;min-height:0!important;overflow-x:hidden!important;overflow-y:visible!important;position:static!important;inset:auto!important;margin:0!important;padding:0!important;transform:none!important}
+body>#app{display:block!important;position:static!important;inset:auto!important;width:100%!important;height:auto!important;min-height:0!important;margin:0!important;padding:0!important;transform:none!important}
+body>#app>.app-shell{display:grid!important;grid-template-columns:235px minmax(0,1fr)!important;align-items:start!important;align-content:start!important;position:static!important;inset:auto!important;width:100%!important;height:auto!important;min-height:0!important;margin:0!important;padding:0!important;transform:none!important}
+body>#app>.app-shell>.main{display:block!important;position:static!important;inset:auto!important;align-self:start!important;width:100%!important;min-width:0!important;max-width:100%!important;height:auto!important;min-height:0!important;margin:0!important;padding:0!important;transform:none!important}
+body>#app .topbar{position:static!important;inset:auto!important;top:auto!important;margin:0!important}
+@media(max-width:1050px){body>#app>.app-shell{display:block!important;min-height:0!important}body>#app>.app-shell>.main{width:100%!important}}
