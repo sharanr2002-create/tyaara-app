@@ -467,3 +467,23 @@ body>#app>.app-shell{display:grid!important;grid-template-columns:235px minmax(0
 body>#app>.app-shell>.main{display:block!important;position:static!important;inset:auto!important;align-self:start!important;width:100%!important;min-width:0!important;max-width:100%!important;height:auto!important;min-height:0!important;margin:0!important;padding:0!important;transform:none!important}
 body>#app .topbar{position:static!important;inset:auto!important;top:auto!important;margin:0!important}
 @media(max-width:1050px){body>#app>.app-shell{display:block!important;min-height:0!important}body>#app>.app-shell>.main{width:100%!important}}
+
+/* v114: one predictable document flow on phones, tablets and desktop. */
+html,body{width:100%!important;height:auto!important;min-height:100%!important;margin:0!important;padding:0!important;overflow-x:hidden!important;overflow-y:auto!important;overscroll-behavior:auto!important;scroll-behavior:auto!important}
+body{display:block!important;position:relative!important;inset:auto!important;transform:none!important}
+body>#app{display:block!important;position:relative!important;inset:auto!important;width:100%!important;height:auto!important;min-height:0!important;margin:0!important;padding:0!important;transform:none!important}
+body>#app>.app-shell{display:grid!important;grid-template-columns:235px minmax(0,1fr)!important;align-items:stretch!important;align-content:start!important;position:relative!important;inset:auto!important;width:100%!important;height:auto!important;min-height:100vh;margin:0!important;padding:0!important;transform:none!important}
+body>#app>.app-shell>.main{display:block!important;position:relative!important;inset:auto!important;align-self:start!important;width:100%!important;min-width:0!important;max-width:100%!important;height:auto!important;min-height:0!important;margin:0!important;padding:0!important;transform:none!important}
+body>#app .topbar{position:relative!important;inset:auto!important;top:auto!important;margin:0!important}
+body>#app .content{width:100%!important;max-width:1440px!important;min-width:0!important;box-sizing:border-box!important;margin:0 auto!important}
+@media(max-width:1050px){
+ body>#app>.app-shell{display:block!important;grid-template-columns:minmax(0,1fr)!important;min-height:0!important}
+ body>#app>.app-shell>.main{width:100%!important;min-width:0!important}
+ body>#app .topbar{display:flex!important;flex-wrap:wrap!important;gap:10px!important;padding:12px 14px!important;min-height:0!important}
+ body>#app .topbar>div:first-child{display:flex!important;align-items:center!important;gap:8px!important;min-height:48px}
+ body>#app .topbar .actions{display:flex!important;width:100%!important;min-width:0!important;flex-wrap:wrap!important;justify-content:flex-start!important;align-items:center!important;gap:8px!important}
+ body>#app .topbar .actions>.top-refresh-btn{position:static!important;flex:0 0 46px!important;width:46px!important;height:46px!important;min-width:46px!important;margin:0!important}
+ body>#app .content{padding:16px 13px!important}
+}
+@media(min-width:1051px){body>#app>.app-shell>.sidebar{min-height:100vh!important}}
+input[type="range"],.drag-handle,[data-drag-handle],[data-resize-handle]{display:none!important}
