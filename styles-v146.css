@@ -1,0 +1,51 @@
+/* TYAARA v146 — colour only the empty strip beneath/around the sidebar.
+   The maroon paint is a 235px pseudo-column on the app shell, never the page. */
+@media (min-width: 1051px) {
+  #app > .app-shell {
+    position: relative !important;
+    isolation: isolate !important;
+    background: transparent !important;
+    background-color: transparent !important;
+    background-image: none !important;
+  }
+  #app > .app-shell::before {
+    content: "" !important;
+    display: block !important;
+    position: absolute !important;
+    z-index: 0 !important;
+    left: 0 !important;
+    top: 0 !important;
+    bottom: 0 !important;
+    width: 235px !important;
+    pointer-events: none !important;
+    background: linear-gradient(155deg,#3a0b1d 0%,#59172f 38%,#762641 68%,#360a1b 100%) !important;
+  }
+  #app > .app-shell > .sidebar {
+    position: relative !important;
+    z-index: 1 !important;
+    background: transparent !important;
+    background-color: transparent !important;
+    min-height: 100% !important;
+    height: auto !important;
+    align-self: stretch !important;
+  }
+  #app > .app-shell > .main {
+    position: relative !important;
+    z-index: 1 !important;
+    background: #f7f2f3 !important;
+  }
+}
+/* On small screens the sidebar is an overlay drawer; do not colour the sheet. */
+@media (max-width: 1050px) {
+  #app > .app-shell::before {
+    content: none !important;
+    display: none !important;
+  }
+  #app > .app-shell > .main {
+    background: #f7f2f3 !important;
+  }
+  #app > .app-shell > .sidebar,
+  #app > .app-shell > .sidebar.open {
+    background: linear-gradient(155deg,#3a0b1d 0%,#59172f 38%,#762641 68%,#360a1b 100%) !important;
+  }
+}
