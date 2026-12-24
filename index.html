@@ -1,43 +1,136 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#54152b"><meta name="description" content="TYAARA event and finance management"><link rel="manifest" href="manifest.webmanifest?v=111"><link rel="icon" type="image/svg+xml" href="icon.svg?v=111"><link rel="apple-touch-icon" href="icon.svg?v=108"><link rel="stylesheet" href="styles.css?v=111"><title>TYAARA</title></head><body><div id="app"><div class="boot" role="status" aria-live="polite"><div style="font-size:28px;letter-spacing:3px;color:#54152b;font-weight:850">TYAARA A/C</div><p style="font-size:15px;font-weight:600;margin:12px 0 5px">Opening your business workspace…</p><small style="font-size:12px;color:#796a70">Your saved records remain in the secure database.</small></div></div><script>
-(function(){
- try{if('scrollRestoration' in history)history.scrollRestoration='manual'}catch(e){}
- var key='tyaara-repair-111';
- try{
-  if(sessionStorage.getItem(key)!=='done'){
-   sessionStorage.setItem(key,'done');
-   var cleanup=[];
-   if('serviceWorker' in navigator){
-    cleanup.push(navigator.serviceWorker.getRegistrations().then(function(regs){
-     return Promise.all(regs.filter(function(r){return r.scope.indexOf('/tyaara-app/')!==-1}).map(function(r){return r.unregister()}));
-    }));
-   }
-   if('caches' in window){
-    cleanup.push(caches.keys().then(function(keys){
-     return Promise.all(keys.filter(function(k){return k.indexOf('tyaara-app-v')===0||k.indexOf('tyaara-shell-')===0}).map(function(k){return caches.delete(k)}));
-    }));
-   }
-   Promise.all(cleanup).then(function(){location.replace(location.pathname+'?repair=111')});
-   return;
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#54152b">
+<meta name="description" content="TYAARA event and finance management">
+<link rel="manifest" href="manifest.webmanifest?v=112">
+<link rel="icon" type="image/svg+xml" href="icon.svg?v=112">
+<link rel="apple-touch-icon" href="icon.svg?v=112">
+<link rel="stylesheet" href="styles.css?v=112">
+<title>TYAARA A/C</title>
+</head>
+<body>
+<div id="app">
+  <div class="boot" role="status" aria-live="polite">
+    <div style="font-size:28px;letter-spacing:3px;color:#54152b;font-weight:850">TYAARA A/C</div>
+    <p style="font-size:15px;font-weight:600;margin:12px 0 5px">Opening your business workspace…</p>
+    <small style="font-size:12px;color:#796a70">Connecting securely. Your saved records are not being changed.</small>
+  </div>
+</div>
+<script>
+(function () {
+  var appLoaded = false;
+  var appStartedAt = Date.now();
+  var appScriptLoading = false;
+  var errorShown = false;
+
+  function showError(message) {
+    if (errorShown) return;
+    errorShown = true;
+    var root = document.getElementById('app');
+    if (!root) return;
+    var wrap = document.createElement('div');
+    wrap.className = 'login-wrap';
+    var card = document.createElement('div');
+    card.className = 'login';
+    card.innerHTML =
+      '<div class="brand">TYAARA <span>A/C</span></div>' +
+      '<h2>Workspace could not open</h2>' +
+      '<p id="tyaaraStartupMessage"></p>' +
+      '<button class="btn" id="tyaaraReload" style="width:100%">Retry TYAARA</button>' +
+      '<p class="footnote">This retry does not delete business records, transactions, or accounts.</p>';
+    card.querySelector('#tyaaraStartupMessage').textContent = String(message || 'Startup failed.');
+    card.querySelector('#tyaaraReload').addEventListener('click', function () {
+      location.replace(location.pathname + '?retry=' + Date.now());
+    });
+    wrap.appendChild(card);
+    root.replaceChildren(wrap);
   }
- }catch(e){}
- window.addEventListener('pageshow',function(){setTimeout(function(){window.scrollTo(0,0)},0)});
+
+  function loadApp() {
+    if (appScriptLoading || appLoaded) return;
+    appScriptLoading = true;
+    var script = document.createElement('script');
+    script.src = './app-v100.js?v=112';
+    script.async = true;
+    script.onload = function () {
+      appLoaded = true;
+      appScriptLoading = false;
+    };
+    script.onerror = function () {
+      appScriptLoading = false;
+      showError('The TYAARA workspace file could not be downloaded. Check the internet connection and retry. Your saved records are untouched.');
+    };
+    document.body.appendChild(script);
+  }
+
+  function loadSdk(url, onSuccess, onFailure) {
+    var script = document.createElement('script');
+    var finished = false;
+    var timer = setTimeout(function () {
+      if (finished) return;
+      finished = true;
+      script.remove();
+      onFailure();
+    }, 18000);
+    script.src = url;
+    script.async = true;
+    script.onload = function () {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timer);
+      if (window.supabase && typeof window.supabase.createClient === 'function') onSuccess();
+      else onFailure();
+    };
+    script.onerror = function () {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timer);
+      onFailure();
+    };
+    document.head.appendChild(script);
+  }
+
+  function loadFallbackSdk() {
+    loadSdk(
+      'https://unpkg.com/@supabase/supabase-js@2.57.0/dist/umd/supabase.js',
+      loadApp,
+      function () {
+        showError('The secure database library could not load from either trusted source. Check your connection, then retry. No database records have been deleted.');
+      }
+    );
+  }
+
+  loadSdk(
+    'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.0/dist/umd/supabase.js',
+    loadApp,
+    loadFallbackSdk
+  );
+
+  window.addEventListener('error', function (event) {
+    if (event && event.message && event.message !== 'Script error.') {
+      showError('TYAARA startup error: ' + event.message);
+    } else if (event && event.message === 'Script error.') {
+      showError('A workspace script could not run. Your saved business records have not been deleted. Retry to load the latest app files.');
+    }
+  });
+
+  window.addEventListener('unhandledrejection', function (event) {
+    var reason = event && event.reason;
+    showError('TYAARA startup error: ' + (reason && reason.message ? reason.message : String(reason || 'Unexpected connection error.')));
+  });
+
+  // Allow the app's own secure session and data-loading timeouts to finish.
+  // Do not interrupt a valid startup while Supabase is still connecting.
+  setTimeout(function () {
+    var root = document.getElementById('app');
+    if (!appLoaded && root && root.querySelector('.boot')) {
+      showError('TYAARA could not download and start the workspace. Check the internet connection and retry. Your saved business data has not been reset.');
+    }
+  }, 45000);
 })();
 </script>
-<script>
-(function(){
- function showError(message){
-  var root=document.getElementById('app');if(!root)return;
-  var card=document.createElement('div');card.className='login-wrap';
-  card.innerHTML='<div class="login"><div class="brand">TYAARA <span>A/C</span></div><h2>Workspace could not open</h2><p id="tyaaraStartupMessage"></p><button class="btn" id="tyaaraReload" style="width:100%">Reload TYAARA</button><p class="footnote">Your business data is stored separately. This reload does not delete records or accounts.</p></div>';
-  card.querySelector('#tyaaraStartupMessage').textContent=String(message||'Startup failed.');
-  card.querySelector('#tyaaraReload').addEventListener('click',function(){location.reload()});
-  root.replaceChildren(card);
- }
- function loadApp(){if(!window.supabase||typeof window.supabase.createClient!=='function'){showError('The secure database library did not initialize. Check your internet connection.');return}var app=document.createElement('script');app.src='app-v100.js?v=111';app.onerror=function(){showError('The TYAARA application file could not be downloaded. Check the connection and reload.');};document.body.appendChild(app)}
- function loadSdk(url,onFail){var sdk=document.createElement('script');var timer=setTimeout(function(){sdk.onerror&&sdk.onerror()},12000);sdk.onload=function(){clearTimeout(timer);if(window.supabase&&typeof window.supabase.createClient==='function')loadApp();else onFail()};sdk.onerror=function(){clearTimeout(timer);onFail()};document.head.appendChild(sdk)}
- loadSdk('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.0/dist/umd/supabase.js',function(){loadSdk('https://unpkg.com/@supabase/supabase-js@2.57.0/dist/umd/supabase.js',function(){showError('The secure database connection library could not load from either source. Check internet access, then reload.');})});
- var startupTimer=setTimeout(function(){var root=document.getElementById('app');if(root&&(root.querySelector('.boot')||!root.textContent.trim()))showError('TYAARA did not finish opening. This is a startup problem, not a database reset. Reload to retry the secure connection.');},20000);
- window.addEventListener('error',function(e){if(e&&e.message==='Script error.'){showError('A startup script failed to run. Your saved business records have not been deleted. Reload to retry.');return}if(e&&e.message)showError('Startup error: '+e.message+(e.filename?' ('+e.filename.split('/').pop()+':'+e.lineno+')':''))});
- window.addEventListener('unhandledrejection',function(e){var reason=e&&e.reason;showError('Startup error: '+(reason&&reason.message?reason.message:String(reason||'Unexpected promise error')))});
-})();
-</script></body></html>
+</body>
+</html>
