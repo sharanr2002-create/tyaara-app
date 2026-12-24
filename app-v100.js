@@ -129,7 +129,7 @@ const expense=approved.filter(t=>t.transaction_type==='Expense').reduce((a,t)=>a
 const pending=rows.transactions.filter(t=>t.status==='pending').length;
 const today=new Date().toLocaleDateString('en-IN',{weekday:'short',day:'2-digit',month:'short',year:'numeric'});
 const recent=rows.transactions.slice(0,8).map(t=>'<tr><td>'+esc(t.transaction_date)+'</td><td>'+esc(t.transaction_type)+'</td><td>'+esc(t.payee)+'</td><td>'+money(t.amount)+'</td><td><span class="tag '+t.status+'">'+t.status+'</span></td></tr>').join('');
-v.innerHTML='<section class="dash-hero"><div><div class="dash-eyebrow">TYAARA OVERVIEW</div><h1>Dashboard</h1><p>Your business at a glance</p></div><div class="dash-date">'+today+'</div></section>'+
+v.innerHTML='<section class="dash-hero"><div><div class="dash-eyebrow">TYAARA BUSINESS WORKSPACE</div><h1>Tyaara A/C</h1><p>Dashboard · Your business at a glance</p></div><div class="dash-date">'+today+'</div></section>'+
 '<section class="dash-section"><div class="dash-section-title"><h2>Financial overview</h2><span>Approved transactions</span></div><div class="dash-cards">'+
 dashCard('income','↗','Approved income',money(income))+dashCard('expense','↘','Approved expenses',money(expense))+dashCard('balance','₹','Net balance',money(income-expense))+dashCard('pending','◷','Pending approvals',pending)+
 '</div></section><section class="dash-section"><div class="dash-section-title"><h2>Operations</h2><span>Current records</span></div><div class="dash-cards">'+
