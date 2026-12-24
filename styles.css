@@ -293,3 +293,69 @@ body{background:#f7f2f3;color:#2d1b22}
 .dash-panel .tag.approved{background:#e3f1e9;color:#246448}
 .notification-btn{border-color:#e7d7dd;background:#fffafb}
 @media(max-width:900px){.dash-hero{background:linear-gradient(112deg,#481126,#762641)}}
+
+
+/* TYAARA A/C — final maroon finish, raised controls and dimensional navigation */
+:root{
+ --navy:#54152b;--navy2:#762641;--gold:#c49a61;--paper:#f7f2f3;
+ --ink:#2d1b22;--muted:#796a70;--line:#eadde1;
+}
+body,.main{background:#f7f2f3;color:#2d1b22}
+/* Maroon is the single primary action colour throughout the workspace. */
+.btn,.btn.gold{
+ background:linear-gradient(145deg,#7b2a46 0%,#54152b 58%,#3c0d20 100%)!important;
+ color:#fff!important;border:1px solid #8e5367!important;border-radius:12px;
+ box-shadow:0 4px 0 #310918,0 7px 15px rgba(70,12,34,.16);
+ transition:transform .16s ease,box-shadow .16s ease,filter .16s ease;
+}
+.btn:hover,.btn.gold:hover{filter:brightness(1.08);transform:translateY(-1px);box-shadow:0 5px 0 #310918,0 10px 18px rgba(70,12,34,.19)}
+.btn:active,.btn.gold:active{transform:translateY(2px);box-shadow:0 2px 0 #310918,0 3px 8px rgba(70,12,34,.15)}
+.btn.soft{
+ background:linear-gradient(145deg,#fffafb,#f0e3e8)!important;color:#54152b!important;
+ border:1px solid #e2cbd3!important;box-shadow:0 3px 0 #d9c0c9,0 5px 12px rgba(84,21,43,.08)
+}
+.btn.danger{background:linear-gradient(145deg,#b64d60,#8f263e)!important;color:#fff!important}
+/* Deep, dimensional side navigation panel. */
+.sidebar{
+ position:relative;isolation:isolate;overflow:hidden;
+ background:linear-gradient(155deg,#3a0b1d 0%,#59172f 38%,#762641 68%,#360a1b 100%)!important;
+ border-right:1px solid #a45c73;
+ box-shadow:inset -2px 0 0 rgba(255,255,255,.10),inset 0 1px 0 rgba(255,255,255,.15),12px 0 32px rgba(48,7,23,.24)!important;
+}
+.sidebar::before{content:"";position:absolute;z-index:-1;inset:0 auto 0 0;width:5px;background:linear-gradient(180deg,#e3c18a,#9b5b70 45%,#d7b77d);opacity:.9}
+.sidebar::after{content:"";position:absolute;z-index:-1;top:-90px;right:-115px;width:250px;height:250px;border-radius:50%;background:radial-gradient(circle,rgba(255,220,226,.13),rgba(255,220,226,0) 70%);pointer-events:none}
+.sidebar .brand{padding:18px 15px 20px;border-bottom:1px solid rgba(255,255,255,.14);text-shadow:0 2px 5px rgba(0,0,0,.25)}
+.sidebar .brand-logo img{border:1px solid #d7b77d;box-shadow:0 3px 0 #2b0715,0 6px 13px rgba(0,0,0,.24)}
+.sidebar .nav{padding:15px 12px;gap:9px}
+.sidebar .nav button{
+ position:relative;width:100%;min-height:44px;text-align:left;
+ color:#f9edf0!important;background:linear-gradient(145deg,rgba(255,255,255,.13),rgba(20,3,11,.19))!important;
+ border:1px solid rgba(255,226,233,.18)!important;border-radius:12px!important;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.13),0 4px 0 rgba(28,3,13,.38),0 7px 12px rgba(20,3,10,.16);
+ transform:translateY(0);transition:transform .16s ease,box-shadow .16s ease,background .16s ease;
+}
+.sidebar .nav button:hover{background:linear-gradient(145deg,#84334f,#5a1831)!important;transform:translateY(-2px);box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 6px 0 rgba(28,3,13,.38),0 10px 17px rgba(20,3,10,.2)}
+.sidebar .nav button.active{
+ color:#4a1025!important;background:linear-gradient(145deg,#f3dfbd,#d7b77d)!important;
+ border:1px solid #f6e5c8!important;font-weight:800;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 4px 0 #8e633f,0 8px 16px rgba(10,0,5,.24);
+}
+.sidebar .side-foot{margin:12px;border:1px solid rgba(255,255,255,.16);border-radius:12px;padding:12px;background:linear-gradient(145deg,rgba(255,255,255,.12),rgba(0,0,0,.16));color:#f2dfe5;box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 4px 10px rgba(0,0,0,.14)}
+/* The menu toggle uses the same raised maroon treatment on phone and desktop. */
+.topbar #menuBtn{
+ border:1px solid #9b5b70!important;border-radius:15px!important;
+ background:linear-gradient(145deg,#85334f 0%,#5b1932 58%,#3d0c20 100%)!important;
+ color:#fff!important;box-shadow:0 4px 0 #310918,0 8px 17px rgba(70,12,34,.2)!important;
+}
+.topbar #menuBtn:active{transform:translateY(2px);box-shadow:0 2px 0 #310918,0 4px 10px rgba(70,12,34,.16)!important}
+.top-refresh-btn{background:linear-gradient(145deg,#fffafb,#f0e3e8)!important;color:#54152b!important;border-color:#e2cbd3!important;box-shadow:0 3px 0 #d9c0c9,0 6px 12px rgba(84,21,43,.10)!important}
+/* Dashboard masthead follows the Tyaara A/C reference composition. */
+.dash-hero{position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(112deg,#3f0c20 0%,#5a1831 48%,#812d4b 100%)!important;border:1px solid #9c5c72!important;box-shadow:0 12px 26px rgba(84,21,43,.18),inset 0 1px 0 rgba(255,255,255,.18)!important}
+.dash-hero::after{content:"";position:absolute;z-index:-1;right:-75px;top:-120px;width:300px;height:300px;border-radius:50%;background:radial-gradient(circle,rgba(255,230,210,.16),rgba(255,230,210,0) 70%);pointer-events:none}
+.dash-hero h1{color:#fff!important;font-size:clamp(28px,3.2vw,38px)!important;font-weight:850!important;letter-spacing:.2px}
+.dash-eyebrow{font-weight:800;text-transform:uppercase}
+.dash-hero p{color:#f0dfe5!important}
+.dash-date{background:rgba(255,255,255,.12)!important;border:1px solid rgba(255,255,255,.28)!important;color:#fff!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.12)}
+.dash-section-title h2,.dash-panel-heading h2{color:#54152b!important}
+@media(max-width:1050px){.sidebar{border-right:1px solid #a45c73!important;box-shadow:14px 0 36px rgba(35,3,15,.38)!important}.sidebar .nav button{min-height:46px}}
+@media(prefers-reduced-motion:reduce){.sidebar .nav button,.btn,.btn.gold{transition:none!important}}
