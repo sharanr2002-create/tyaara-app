@@ -254,3 +254,42 @@ body{background:#f3f0e8;color:#1b2b3e}
  .dash-card strong{font-size:17px}
  .dash-panel{padding:15px}
 }
+
+
+/* TYAARA A/C — cohesive modern maroon dashboard theme */
+:root{--navy:#54152b;--navy2:#7a2944;--gold:#b88b55;--paper:#f7f2f3;--ink:#2d1b22;--muted:#796a70;--line:#eadde1;--green:#28745c;--red:#a43c50}
+body{background:#f7f2f3;color:#2d1b22}
+.login-wrap{background:radial-gradient(ellipse at 20% 10%,#87364f 0%,#54152b 48%,#2d0c1a 100%)}
+.sidebar{background:linear-gradient(180deg,#481126,#651c35 62%,#3b0d20)}
+.topbar{background:#fffafb;border-bottom-color:#eadde1}
+.topbar strong,.page-head h1{color:#54152b}
+.btn{background:#54152b}.btn.gold{background:#b88b55;color:#261711}.btn.soft{background:#f2e8eb;color:#54152b}.btn.danger{background:#a43c50}
+.dash-hero{background:linear-gradient(112deg,#481126 0%,#6c203b 58%,#87364f 100%);box-shadow:0 12px 30px #54152b22;border:1px solid #8e5367}
+.dash-eyebrow{color:#e6c99e;letter-spacing:2px}
+.dash-date{background:#ffffff17;border-color:#ffffff30;color:#fff}
+.dash-section-title h2,.dash-panel-heading h2{color:#54152b}
+.dash-section-title span{color:#8a747d}
+.dash-cards{gap:13px}
+.dash-card{border:1px solid #eadde1;box-shadow:0 5px 18px #54152b0c;border-radius:15px;background:#fff}
+.dash-card.income{background:linear-gradient(145deg,#f0f7f3,#fff 72%);border-bottom:3px solid #43866b}
+.dash-card.income .dash-icon{background:#dceee5;color:#28745c}
+.dash-card.expense{background:linear-gradient(145deg,#fbf0f1,#fff 72%);border-bottom:3px solid #b45a69}
+.dash-card.expense .dash-icon{background:#f4dfe3;color:#a43c50}
+.dash-card.balance{background:linear-gradient(145deg,#f8f2e8,#fff 72%);border-bottom:3px solid #b88b55}
+.dash-card.balance .dash-icon{background:#efe3ce;color:#8c6434}
+.dash-card.pending{background:linear-gradient(145deg,#f1eff8,#fff 72%);border-bottom:3px solid #7d6b9c}
+.dash-card.pending .dash-icon{background:#e8e2f1;color:#6c588d}
+.dash-card:not(.income):not(.expense):not(.balance):not(.pending){background:linear-gradient(145deg,#f8f0f3,#fff 78%);border-bottom:3px solid #9b6478}
+.dash-card:not(.income):not(.expense):not(.balance):not(.pending) .dash-icon{background:#f0e1e7;color:#6d2942}
+.dash-card strong{color:#421323}
+.dash-label{color:#77636b}
+.dash-panel{border:1px solid #eadde1;box-shadow:0 6px 20px #54152b0b;background:#fff;border-radius:16px}
+.dash-panel .field label{color:#705b64}
+.dash-panel .field input{border-color:#e6d7dc;background:#fffafb}
+.dash-panel .field input:focus{outline:0;border-color:#9b526a;box-shadow:0 0 0 3px #8b36521c}
+.pdf-mark{background:#f4e5e9;color:#7b2944}
+.dash-panel th{background:#faf4f6;color:#765e68}
+.dash-panel td{border-color:#efe4e8}
+.dash-panel .tag.approved{background:#e3f1e9;color:#246448}
+.notification-btn{border-color:#e7d7dd;background:#fffafb}
+@media(max-width:900px){.dash-hero{background:linear-gradient(112deg,#481126,#762641)}}
