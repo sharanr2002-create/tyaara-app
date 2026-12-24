@@ -1,0 +1,60 @@
+/* TYAARA v140 — restore page-level vertical scrolling on iPhone, iPad and desktop */
+html {
+  display: block !important;
+  position: static !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  height: auto !important;
+  min-height: 100% !important;
+  max-height: none !important;
+  overflow-x: hidden !important;
+  overflow-y: scroll !important;
+  -webkit-overflow-scrolling: touch !important;
+  overscroll-behavior-y: auto !important;
+}
+body {
+  display: block !important;
+  position: static !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  height: auto !important;
+  min-height: 100vh !important;
+  min-height: 100dvh !important;
+  max-height: none !important;
+  margin: 0 !important;
+  overflow-x: hidden !important;
+  overflow-y: visible !important;
+  -webkit-overflow-scrolling: touch !important;
+  overscroll-behavior-y: auto !important;
+  touch-action: pan-y pinch-zoom !important;
+}
+#app,
+#app > .app-shell,
+#app > .app-shell > .main,
+#app .main,
+#app .content,
+#app #view,
+#app .dashboard-view {
+  position: relative !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow: visible !important;
+  transform: none !important;
+  touch-action: pan-y pinch-zoom !important;
+}
+#app { min-height: 100vh !important; min-height: 100dvh !important; }
+#app > .app-shell { min-height: 100vh !important; min-height: 100dvh !important; }
+#app .sidebar.open {
+  position: fixed !important;
+  max-height: 100dvh !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain !important;
+  touch-action: pan-y !important;
+}
+#app .table-wrap { max-width: 100% !important; overflow-x: auto !important; }
+@media (max-width: 1050px) {
+  html, body { overflow-x: hidden !important; }
+  #app > .app-shell { display: block !important; }
+  #app > .app-shell > .main { width: 100% !important; }
+}
