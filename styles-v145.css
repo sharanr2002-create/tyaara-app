@@ -1,0 +1,42 @@
+/* TYAARA v145 — maroon belongs ONLY to the navigation sidebar.
+   Keep the workspace/page background white; fill the sidebar to viewport height. */
+@media (min-width: 1051px) {
+  #app > .app-shell {
+    background: transparent !important;
+    background-color: transparent !important;
+    background-image: none !important;
+    align-items: stretch !important;
+  }
+  #app > .app-shell > .sidebar {
+    box-sizing: border-box !important;
+    display: flex !important;
+    position: sticky !important;
+    top: 0 !important;
+    align-self: start !important;
+    height: 100vh !important;
+    height: 100dvh !important;
+    min-height: 100vh !important;
+    min-height: 100dvh !important;
+    max-height: 100dvh !important;
+    overflow-y: auto !important;
+    background: linear-gradient(155deg,#3a0b1d 0%,#59172f 38%,#762641 68%,#360a1b 100%) !important;
+    background-color: #54152b !important;
+  }
+  #app > .app-shell > .main,
+  #app > .app-shell > .main .content,
+  #app > .app-shell > .main #view {
+    background-color: transparent !important;
+  }
+}
+/* Mobile/tablet drawer retains its maroon surface only while open. */
+@media (max-width: 1050px) {
+  #app > .app-shell {
+    background: transparent !important;
+    background-image: none !important;
+  }
+  #app > .app-shell > .sidebar,
+  #app > .app-shell > .sidebar.open {
+    background: linear-gradient(155deg,#3a0b1d 0%,#59172f 38%,#762641 68%,#360a1b 100%) !important;
+    background-color: #54152b !important;
+  }
+}
