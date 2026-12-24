@@ -521,3 +521,42 @@ body>#app .topbar{
   }
 }
 /* Keep normal page scrolling enabled; only the elastic pull-down bounce is disabled. */
+
+
+/* v116: actual mobile/tablet fix — pin the workspace bar to the viewport and
+   keep the document content below it. Avoid relying on sticky inside iOS Safari. */
+:root{--tyaara-fixed-bar:64px}
+body>#app>.app-shell{min-height:100vh!important;min-height:100dvh!important}
+body>#app>.app-shell>.main{padding-top:var(--tyaara-fixed-bar)!important}
+body>#app .topbar{
+ position:fixed!important;
+ top:0!important;
+ inset-block-start:0!important;
+ left:235px!important;
+ right:0!important;
+ width:auto!important;
+ min-height:var(--tyaara-fixed-bar)!important;
+ height:auto!important;
+ z-index:10000!important;
+ margin:0!important;
+ box-sizing:border-box!important;
+ background:#fffafb!important;
+ box-shadow:0 3px 14px rgba(45,10,25,.12)!important;
+}
+@media(max-width:1050px){
+ :root{--tyaara-fixed-bar:116px}
+ body>#app>.app-shell>.main{padding-top:var(--tyaara-fixed-bar)!important}
+ body>#app .topbar{
+   left:0!important;right:0!important;width:100%!important;
+   min-height:var(--tyaara-fixed-bar)!important;
+   padding-top:max(10px,env(safe-area-inset-top))!important;
+   padding-right:14px!important;padding-bottom:10px!important;padding-left:14px!important;
+   align-content:center!important;
+ }
+ body>#app .topbar>div:first-child{min-height:44px!important}
+ body>#app .topbar .actions{min-height:42px!important}
+}
+@media(min-width:1051px){
+ body>#app>.app-shell>.main{padding-top:64px!important}
+}
+html,body{overscroll-behavior:none!important;overscroll-behavior-y:none!important}
