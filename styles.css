@@ -489,82 +489,7 @@ body>#app .content{width:100%!important;max-width:1440px!important;min-width:0!i
 input[type="range"],.drag-handle,[data-drag-handle],[data-resize-handle]{display:none!important}
 
 
-/* v115: disable iOS/tablet rubber-band pull-down and keep the workspace header pinned at the top. */
-html,body{
-  overscroll-behavior-y:none!important;
-  overscroll-behavior-block:none!important;
-}
-body{
-  overscroll-behavior-y:none!important;
-}
-body>#app>.app-shell>.main{
-  overflow:visible!important;
-  align-self:start!important;
-}
-body>#app .topbar{
-  position:-webkit-sticky!important;
-  position:sticky!important;
-  top:0!important;
-  inset-block-start:0!important;
-  z-index:1000!important;
-  align-self:start!important;
-  background:#fff!important;
-  box-shadow:0 2px 8px rgba(23,34,53,.06);
-}
-@media(max-width:1050px){
-  body>#app .topbar{
-    position:-webkit-sticky!important;
-    position:sticky!important;
-    top:0!important;
-    z-index:1000!important;
-    padding-top:max(10px,env(safe-area-inset-top))!important;
-  }
-}
-/* Keep normal page scrolling enabled; only the elastic pull-down bounce is disabled. */
-
-
-/* v116: actual mobile/tablet fix — pin the workspace bar to the viewport and
-   keep the document content below it. Avoid relying on sticky inside iOS Safari. */
-:root{--tyaara-fixed-bar:64px}
-body>#app>.app-shell{min-height:100vh!important;min-height:100dvh!important}
-body>#app>.app-shell>.main{padding-top:var(--tyaara-fixed-bar)!important}
-body>#app .topbar{
- position:fixed!important;
- top:0!important;
- inset-block-start:0!important;
- left:235px!important;
- right:0!important;
- width:auto!important;
- min-height:var(--tyaara-fixed-bar)!important;
- height:auto!important;
- z-index:10000!important;
- margin:0!important;
- box-sizing:border-box!important;
- background:#fffafb!important;
- box-shadow:0 3px 14px rgba(45,10,25,.12)!important;
-}
-@media(max-width:1050px){
- :root{--tyaara-fixed-bar:116px}
- body>#app>.app-shell>.main{padding-top:var(--tyaara-fixed-bar)!important}
- body>#app .topbar{
-   left:0!important;right:0!important;width:100%!important;
-   min-height:var(--tyaara-fixed-bar)!important;
-   padding-top:max(10px,env(safe-area-inset-top))!important;
-   padding-right:14px!important;padding-bottom:10px!important;padding-left:14px!important;
-   align-content:center!important;
- }
- body>#app .topbar>div:first-child{min-height:44px!important}
- body>#app .topbar .actions{min-height:42px!important}
-}
-@media(min-width:1051px){
- body>#app>.app-shell>.main{padding-top:64px!important}
-}
-html,body{overscroll-behavior:none!important;overscroll-behavior-y:none!important}
-
-
-/* v117: single authoritative responsive layout. Header stays at viewport top;
-   document remains normally scrollable, with no elastic pull-down gap. */
-:root{--tyaara-fixed-bar:68px}
+/* v120: remove legacy fixed-header spacers; sticky header stays in normal flow. */
 html,body{
  margin:0!important;padding:0!important;width:100%!important;max-width:100%!important;
  min-height:100%!important;height:auto!important;overflow-x:hidden!important;
@@ -572,54 +497,36 @@ html,body{
  scroll-behavior:auto!important;
 }
 body{position:relative!important;transform:none!important}
-#app{display:block!important;position:relative!important;inset:auto!important;width:100%!important;
+#app{display:block!important;position:relative!important;width:100%!important;
  min-height:100vh!important;min-height:100dvh!important;margin:0!important;padding:0!important}
-#app>.app-shell{margin:0!important;padding:0!important;align-items:start!important;align-content:start!important}
-#app>.app-shell>.main{min-width:0!important;width:100%!important;max-width:100%!important;
- margin:0!important;padding-top:var(--tyaara-fixed-bar)!important;overflow:visible!important}
-#app .topbar{
- position:fixed!important;top:0!important;inset-block-start:0!important;
- left:235px!important;right:0!important;width:auto!important;
- min-height:var(--tyaara-fixed-bar)!important;height:auto!important;
- margin:0!important;z-index:10000!important;box-sizing:border-box!important;
- background:#fffafb!important;box-shadow:0 3px 14px rgba(45,10,25,.12)!important
-}
+#app>.app-shell{margin:0!important;padding:0!important;align-items:start!important;
+ align-content:start!important;min-height:100vh!important;min-height:100dvh!important}
+#app>.app-shell>.main{display:block!important;position:relative!important;top:auto!important;
+ inset:auto!important;align-self:start!important;min-width:0!important;width:100%!important;
+ max-width:100%!important;height:auto!important;min-height:0!important;margin:0!important;
+ padding:0!important;overflow:visible!important;transform:none!important}
+#app .topbar{position:-webkit-sticky!important;position:sticky!important;top:0!important;
+ inset-block-start:0!important;left:auto!important;right:auto!important;width:100%!important;
+ min-height:0!important;height:auto!important;margin:0!important;z-index:10000!important;
+ box-sizing:border-box!important;padding-top:max(9px,env(safe-area-inset-top))!important;
+ background:#fffafb!important;box-shadow:0 3px 14px rgba(45,10,25,.12)!important}
 #app .boot{padding:24px 20px!important;min-height:0!important}
+#app .dashboard-view{display:block!important;width:100%!important;min-width:0!important;
+ min-height:0!important;height:auto!important;margin:0 auto!important;padding:14px 22px 28px!important;
+ transform:none!important}
 @media(max-width:1050px){
- :root{--tyaara-fixed-bar:116px}
- #app>.app-shell{display:block!important;min-height:100dvh!important}
- #app>.app-shell>.main{padding-top:var(--tyaara-fixed-bar)!important}
- #app .topbar{left:0!important;right:0!important;width:100%!important;
-  padding-top:max(10px,env(safe-area-inset-top))!important;
-  padding-right:14px!important;padding-bottom:10px!important;padding-left:14px!important;
-  align-content:center!important}
- #app .topbar>div:first-child{min-height:44px!important}
- #app .topbar .actions{min-height:42px!important}
-}
-@media(min-width:1051px){
- #app>.app-shell{display:grid!important;grid-template-columns:235px minmax(0,1fr)!important}
- #app>.app-shell>.main{padding-top:var(--tyaara-fixed-bar)!important}
-}
-input[type="range"],.drag-handle,[data-drag-handle],[data-resize-handle]{display:none!important}
-
-
-/* v118: dashboard follows the measured fixed header; no viewport-height spacer. */
-#app .dashboard-view{
-  display:block!important;
-  width:100%!important;
-  min-width:0!important;
-  min-height:0!important;
-  height:auto!important;
-  margin:0 auto!important;
-  padding:14px 22px 28px!important;
-  transform:none!important;
-}
-@media(max-width:1050px){
-  #app .dashboard-view{padding:12px 13px 24px!important}
+ #app>.app-shell{display:block!important;min-height:0!important}
+ #app>.app-shell>.main{width:100%!important}
+ #app .topbar{display:flex!important;flex-wrap:wrap!important;gap:8px!important;
+  padding: max(9px,env(safe-area-inset-top)) 12px 10px!important;min-height:0!important}
+ #app .topbar>div:first-child{display:flex!important;align-items:center!important;gap:8px!important;min-height:44px}
+ #app .topbar .actions{display:flex!important;width:100%!important;min-width:0!important;
+  flex-wrap:wrap!important;justify-content:flex-start!important;align-items:center!important;gap:8px!important}
+ #app .topbar .actions>.top-refresh-btn{position:static!important;flex:0 0 46px!important;
+  width:46px!important;height:46px!important;min-width:46px!important;margin:0!important}
+ #app .dashboard-view{padding:12px 13px 24px!important}
 }
 @media(max-width:420px){
-  #app .dashboard-view{padding:10px 10px 22px!important}
+ #app .dashboard-view{padding:10px 10px 22px!important}
 }
-
-/* v119: header stays in normal document flow; never reserve a duplicate header-height spacer. */
-.main{padding-top:0!important}
+input[type="range"],.drag-handle,[data-drag-handle],[data-resize-handle]{display:none!important}
