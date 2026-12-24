@@ -794,7 +794,7 @@ async function generateFinancialPDF(mode='share',recipient=null,chatWindow=null)
 }
 
 function exportCsv(){const fields=['transaction_date','transaction_type','payee','category','amount','payment_mode','description','status'];const lines=[fields.join(','),...rows.transactions.map(r=>fields.map(k=>'"'+String(r[k]??'').replace(/"/g,'""')+'"').join(','))];const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([lines.join('\n')],{type:'text/csv'}));a.download='tyaara-transactions.csv';a.click();URL.revokeObjectURL(a.href)}
-if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=124',{updateViaCache:'none'}).catch(()=>{}));
+if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=125',{updateViaCache:'none'}).catch(()=>{}));
 try{if('scrollRestoration'in history)history.scrollRestoration='manual'}catch(_){}
 window.addEventListener('pageshow',()=>{if(window.scrollY>0)window.scrollTo(0,0)});
 boot();
