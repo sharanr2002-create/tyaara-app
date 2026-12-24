@@ -25,7 +25,14 @@
 </script>
 <script>
 (function(){
- function showError(message){var root=document.getElementById('app');if(root)root.innerHTML='<div class="login-wrap"><div class="login"><div class="brand">TYAARA <span>A/C</span></div><h2>Workspace could not open</h2><p>'+String(message).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})+'</p><button class="btn" onclick="location.href=location.pathname+'?repair=108&retry='+Date.now()" style="width:100%">Reload TYAARA</button><p class="footnote">Your business data is stored separately. This reload does not delete records or accounts.</p></div></div>'}
+ function showError(message){
+  var root=document.getElementById('app');if(!root)return;
+  var card=document.createElement('div');card.className='login-wrap';
+  card.innerHTML='<div class="login"><div class="brand">TYAARA <span>A/C</span></div><h2>Workspace could not open</h2><p id="tyaaraStartupMessage"></p><button class="btn" id="tyaaraReload" style="width:100%">Reload TYAARA</button><p class="footnote">Your business data is stored separately. This reload does not delete records or accounts.</p></div>';
+  card.querySelector('#tyaaraStartupMessage').textContent=String(message||'Startup failed.');
+  card.querySelector('#tyaaraReload').addEventListener('click',function(){location.reload()});
+  root.replaceChildren(card);
+ }
  function loadApp(){if(!window.supabase||typeof window.supabase.createClient!=='function'){showError('The secure database library did not initialize. Check your internet connection.');return}var app=document.createElement('script');app.src='app-v100.js?v=109';app.onerror=function(){showError('The TYAARA application file could not be downloaded. Check the connection and reload.');};document.body.appendChild(app)}
  function loadSdk(url,onFail){var sdk=document.createElement('script');var timer=setTimeout(function(){sdk.onerror&&sdk.onerror()},12000);sdk.onload=function(){clearTimeout(timer);if(window.supabase&&typeof window.supabase.createClient==='function')loadApp();else onFail()};sdk.onerror=function(){clearTimeout(timer);onFail()};document.head.appendChild(sdk)}
  loadSdk('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.0/dist/umd/supabase.js',function(){loadSdk('https://unpkg.com/@supabase/supabase-js@2.57.0/dist/umd/supabase.js',function(){showError('The secure database connection library could not load from either source. Check internet access, then reload.');})});
