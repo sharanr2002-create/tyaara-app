@@ -119,8 +119,11 @@ th{background:#faf4f6;color:#765e68;font-weight:750}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important}}
 
-/* Sidebar navigation: slightly reduce symbol size without changing label size or spacing. */
-#app .sidebar .nav button::first-letter{
-  font-size:.78em;
-  line-height:1;
+
+
+/* Sidebar navigation icons: visibly smaller while preserving menu-label size. */
+#app .sidebar .nav button::first-letter {
+  font-size: 0.58em !important;
+  line-height: 1 !important;
+  vertical-align: 0.12em;
 }
