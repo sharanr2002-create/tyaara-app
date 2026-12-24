@@ -1,0 +1,36 @@
+/* TYAARA v141 — premium black sidebar theme */
+#app .sidebar {
+  background: linear-gradient(165deg,#101114 0%,#17191e 58%,#090a0c 100%) !important;
+  color: #f5f5f6 !important;
+  border-right: 1px solid #292b31 !important;
+  box-shadow: 12px 0 32px rgba(0,0,0,.22) !important;
+}
+#app .sidebar::before {
+  background: linear-gradient(180deg,#c49a61,#8b6a3f 48%,#c49a61) !important;
+  opacity: .9 !important;
+}
+#app .sidebar::after {
+  background: radial-gradient(circle,rgba(196,154,97,.10),rgba(196,154,97,0) 70%) !important;
+}
+#app .sidebar .brand,
+#app .sidebar .brand-logo,
+#app .sidebar .brand-logo span {
+  color: #fff !important;
+}
+#app .sidebar .brand span { color: #d0ad73 !important; }
+#app .sidebar .nav button {
+  color: #d5d7dc !important;
+  background: transparent !important;
+  border: 1px solid transparent !important;
+}
+#app .sidebar .nav button.active,
+#app .sidebar .nav button:hover {
+  color: #fff !important;
+  background: linear-gradient(100deg,rgba(196,154,97,.20),rgba(196,154,97,.08)) !important;
+  border-color: rgba(196,154,97,.30) !important;
+}
+#app .sidebar .side-foot { color: #aeb2ba !important; }
+#app .sidebar .nav button:focus-visible {
+  outline: 2px solid #c49a61 !important;
+  outline-offset: 2px !important;
+}
