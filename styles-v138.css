@@ -1,0 +1,25 @@
+/* TYAARA v138 — compact mobile navigation drawer */
+@media(max-width:1050px){
+ #app>.app-shell>.sidebar,
+ #app>.app-shell>.sidebar.open{
+  width:min(260px,76vw)!important;
+  max-width:260px!important;
+  padding:16px 11px!important;
+  gap:12px!important;
+ }
+ #app>.app-shell>.sidebar .brand{padding:0 8px!important}
+ #app>.app-shell>.sidebar .brand img{max-width:92px!important;height:auto!important}
+ #app>.app-shell>.sidebar .nav{gap:4px!important}
+ #app>.app-shell>.sidebar .nav button{
+  min-height:0!important;
+  padding:9px 10px!important;
+  font-size:14px!important;
+  line-height:1.25!important;
+  border-radius:10px!important;
+ }
+ #app>.app-shell>.sidebar .side-foot{
+  padding:9px!important;
+  font-size:11px!important;
+  line-height:1.35!important;
+ }
+}
