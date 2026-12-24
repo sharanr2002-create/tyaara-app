@@ -1,0 +1,33 @@
+/* TYAARA v144 — paint the complete left navigation column maroon */
+@media (min-width: 1051px) {
+  #app > .app-shell {
+    display: grid !important;
+    grid-template-columns: 235px minmax(0,1fr) !important;
+    align-items: stretch !important;
+    background-color: #54152b !important;
+    background-image: linear-gradient(
+      155deg,
+      #3a0b1d 0%,
+      #59172f 38%,
+      #762641 68%,
+      #360a1b 100%
+    ) !important;
+  }
+  /* Keep the sidebar itself transparent to reveal the continuous maroon
+     shell background behind the entire first column, including below links. */
+  #app > .app-shell > .sidebar {
+    background: transparent !important;
+    background-color: transparent !important;
+    min-height: 100% !important;
+    height: auto !important;
+    align-self: stretch !important;
+    position: sticky !important;
+    top: 0 !important;
+  }
+}
+@media (max-width: 1050px) {
+  #app > .app-shell > .sidebar,
+  #app > .app-shell > .sidebar.open {
+    background: linear-gradient(155deg,#3a0b1d 0%,#59172f 38%,#762641 68%,#360a1b 100%) !important;
+  }
+}
