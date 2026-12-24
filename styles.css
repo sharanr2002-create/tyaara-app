@@ -530,3 +530,9 @@ body{position:relative!important;transform:none!important}
  #app .dashboard-view{padding:10px 10px 22px!important}
 }
 input[type="range"],.drag-handle,[data-drag-handle],[data-resize-handle]{display:none!important}
+
+/* v121: enforce immediate dashboard flow beneath the toolbar on phones/tablets. */
+body>#app>.app-shell>.main{display:block!important;height:auto!important;min-height:0!important;justify-content:flex-start!important;margin-top:0!important;padding-top:0!important}
+body>#app>.app-shell>.main>.content{display:block!important;height:auto!important;min-height:0!important;margin-top:0!important;padding-top:12px!important}
+body>#app .content>#view{display:block!important;height:auto!important;min-height:0!important;margin-top:0!important;padding-top:0!important}
+body>#app .dashboard-view{margin-top:0!important;transform:none!important}
