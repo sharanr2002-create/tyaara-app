@@ -125,3 +125,46 @@ th{background:#faf4f6;color:#765e68;font-weight:750}
 #app .sidebar .nav button{display:flex!important;align-items:center!important;gap:12px!important;}
 #app .sidebar .nav button .nav-icon{display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:0 0 14px!important;width:14px!important;min-width:14px!important;font-size:10px!important;line-height:1!important;font-weight:500!important;}
 #app .sidebar .nav button .nav-label{font-size:inherit!important;line-height:inherit!important;}
+
+
+/* TYAARA compact sidebar: reproduce the user's zoomed-out reference at 100% zoom. */
+@media(max-width:1050px){
+ #app>.app-shell>.sidebar.open,
+ #app .sidebar.open{
+   width:min(235px,70vw)!important;
+   max-width:235px!important;
+   padding:14px 9px!important;
+   gap:12px!important;
+ }
+ #app .sidebar .brand{
+   padding:12px 9px 14px!important;
+   font-size:20px!important;
+   letter-spacing:1.5px!important;
+ }
+ #app .sidebar .brand-logo{gap:8px!important}
+ #app .sidebar .brand-logo img{
+   width:34px!important;height:34px!important;flex-basis:34px!important;
+ }
+ #app .sidebar .nav{
+   padding:10px 5px!important;
+   gap:7px!important;
+ }
+ #app .sidebar .nav button{
+   min-height:40px!important;
+   padding:8px 9px!important;
+   gap:9px!important;
+   font-size:13px!important;
+   line-height:1.25!important;
+   border-radius:10px!important;
+ }
+ #app .sidebar .nav button .nav-icon{
+   flex:0 0 12px!important;width:12px!important;min-width:12px!important;
+   font-size:9px!important;
+ }
+ #app .sidebar .side-foot{
+   margin:8px 5px!important;
+   padding:9px!important;
+   font-size:10px!important;
+   line-height:1.4!important;
+ }
+}
